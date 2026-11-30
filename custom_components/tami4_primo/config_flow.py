@@ -26,19 +26,26 @@ from .coordinator import CONNECTION_ERRORS, async_run_session
 
 ATTEMPT_TIMEOUT_SECONDS = 45
 RETRY_DELAY_SECONDS = 5
+IMPLICIT_BOND_WAIT_SECONDS = 3
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def _pair_and_identify(client: BleakClientWithServiceCache) -> tuple[str, str]:
-    # The bar bonds (macOS lists it as a paired device), so bond before the first read.
+    """Read like the Mac did, and bond explicitly only if that fails.
+
+    A Mac bonded without an explicit pair call, so the bar likely asks for security
+    itself. An explicit BlueZ Pair() right after connecting failed with
+    AuthenticationFailed, so give the bar's own request time to finish first.
+    """
+    await asyncio.sleep(IMPLICIT_BOND_WAIT_SECONDS)
     try:
-        async with asyncio.timeout(20):
-            await client.pair()
-    except (*CONNECTION_ERRORS, NotImplementedError) as err:
-        _LOGGER.debug("Bonding with %s failed, continuing: %s", client.address, err)
-    else:
-        _LOGGER.debug("Bonded with %s", client.address)
+        return await protocol.read_firmware(client)
+    except CONNECTION_ERRORS as err:
+        _LOGGER.debug("Read without explicit bonding failed: %s: %s", type(err).__name__, err)
+    async with asyncio.timeout(20):
+        await client.pair()
+    _LOGGER.debug("Bonded with %s", client.address)
     return await protocol.read_firmware(client)
 
 
