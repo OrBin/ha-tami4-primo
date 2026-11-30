@@ -46,8 +46,8 @@
       "daily_goal": {
         "name": "Daily drinking goal"
       },
-      "heating_off_after": {
-        "name": "Heating off after"
+      "heating_timeout": {
+        "name": "Heating timeout"
       },
       "cold_target_temperature": {
         "name": "Cold water set temperature"
@@ -84,11 +84,11 @@
       "total_water_usage": {
         "name": "Total water usage"
       },
-      "filter_replacement_in": {
-        "name": "Filter replacement in"
+      "filter_life_left": {
+        "name": "Filter life left"
       },
-      "uv_lamp_replacement_in": {
-        "name": "UV lamp replacement in"
+      "uv_lamp_life_left": {
+        "name": "UV lamp life left"
       },
       "drink_status": {
         "name": "Drink status",

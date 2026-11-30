@@ -57,7 +57,7 @@ Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 | Id | Name | Live value | Notes |
 |----|------|-----------|-------|
 | 1 | Cold target temperature | 10 | °C, 3-20 |
-| 2 | Hot target temperature | 0 | Relative level 0-10. 0 is the hottest (the app slider is reversed, as for cold) |
+| 2 | Hot target temperature | 0 | Relative level 0-10. 0 is the hottest: with 0, the bar menu showed a full thermometer |
 | 3 | Mix target temperature | 36 | °C, 20-50 ("lukewarm" button) |
 | 4 | Cold cup size | 270 | mL, 0-300 in steps of 10. 0 turns off the measured pour |
 | 5 | Hot cup size | 60 | same as 4 |
@@ -66,11 +66,11 @@ Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 | 8 | Energy saving | 30 | Minutes without use before the bar stops heating. 30-240, 0 = off. The bar menu calls it "heating off after" |
 | 9 | First alarm | 0 | Wake-up boil. Bytes: minute, hour, on, 0 |
 | 10 | Second alarm | 0 | same as 9 |
-| 11 | UV time | 629 | Days since the UV-C lamp change. The bar menu shows 360 minus this ("-269 days") |
-| 12 | Filter time | 175 | Days since the filter change. The bar menu shows 180 minus this ("5 days") |
+| 11 | UV time | 629 | Days since the UV-C lamp change. The bar menu shows 360 minus this ("-269 days"). Reset on the bar only |
+| 12 | Filter time | 175 | Days since the filter change. The bar menu shows 180 minus this ("5 days"). Reset on the bar only. The home screen already shows "replace filter" at 5 days left |
 | 13 | Global water usage | 5180 | Unit not known, read-only |
 | 14 | Clock definition | 0 | 0 = 12 h, 1 = 24 h. The app never writes it |
-| 15 | Machine time | 0 | Write only, bytes: minute, hour, 0, 0. The app writes it on every dashboard refresh. The weekday is set on the bar only |
+| 15 | Machine time | 0 | Write only, bytes: minute, hour, 0, 0. The app writes it on every dashboard refresh. Verified 2026-12-01: the bar showed the right time after one write. The weekday is set on the bar only |
 | 16 | Boiling temperature | 100 | °C. The app never writes it |
 | 17 | Daily target | 100 | Tenths of a liter (100 = 10 L). App range 0.5-10 L |
 | 18 | Daily target includes hot | 0 | 1 = hot water counts toward the daily target |

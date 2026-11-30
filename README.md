@@ -17,10 +17,10 @@ polling outside the pairing window, and the Boil button are verified against a l
 - Boiling (binary sensor) and a Boil button
 - Problem (binary sensor) and error code (`ER<n>`)
 - Daily water consumed (mL) and daily goal progress (%)
-- Days until the filter and UV lamp changes (negative when overdue)
+- Filter and UV lamp life left, in days (negative when overdue). Reset the counters on the bar
 - Drink status: idle, preparing, ready, error
 - Total water usage (raw, unit not verified)
-- Settings: daily goal, heating off after, child lock, set temperatures and cup sizes of the
+- Settings: daily goal, heating timeout (minutes without use before the bar stops heating), child lock, set temperatures and cup sizes of the
   buttons, two wake-up boil times
 
 The integration sets the bar clock (hour and minute) on every poll, as the app does.

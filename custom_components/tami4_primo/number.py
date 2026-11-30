@@ -55,8 +55,8 @@ NUMBERS = (
         to_raw=lambda value: round(value * 10),
     ),
     PrimoNumberDescription(
-        key="heating_off_after",
-        translation_key="heating_off_after",
+        key="heating_timeout",
+        translation_key="heating_timeout",
         config_id=ConfigId.ENERGY_SAVING,
         native_min_value=0,
         native_max_value=240,

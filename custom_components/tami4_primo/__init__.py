@@ -25,13 +25,16 @@ PLATFORMS = [
     Platform.TIME,
 ]
 
-# Entities that 0.1.x created and later versions replaced.
+# Entities that earlier versions created and later versions replaced.
 RETIRED_ENTITIES = (
     (Platform.SENSOR, "water_consumed"),
     (Platform.SENSOR, "filter_time"),
     (Platform.SENSOR, "uv_time"),
     (Platform.SENSOR, "energy_saving"),
     (Platform.BINARY_SENSOR, "child_lock"),
+    (Platform.SENSOR, "filter_replacement_in"),
+    (Platform.SENSOR, "uv_lamp_replacement_in"),
+    (Platform.NUMBER, "heating_off_after"),
 )
 
 SERVICE_PREPARE_DRINK = "prepare_drink"
