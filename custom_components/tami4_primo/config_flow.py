@@ -29,14 +29,15 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def _pair_and_identify(client: BleakClientWithServiceCache) -> tuple[str, str]:
-    firmware = await protocol.read_firmware(client)
-    # Bonding is not proven to be needed; the bar may only remember the address.
+    # The bar bonds (macOS lists it as a paired device), so bond before the first read.
     try:
         async with asyncio.timeout(20):
             await client.pair()
     except (*CONNECTION_ERRORS, NotImplementedError) as err:
         _LOGGER.debug("Bonding with %s failed, continuing: %s", client.address, err)
-    return firmware
+    else:
+        _LOGGER.debug("Bonded with %s", client.address)
+    return await protocol.read_firmware(client)
 
 
 class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
