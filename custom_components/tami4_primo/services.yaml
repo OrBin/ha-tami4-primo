@@ -1,0 +1,27 @@
+prepare_drink:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: tami4_primo
+    amount:
+      required: true
+      example: 250
+      selector:
+        number:
+          min: 50
+          max: 1000
+          step: 10
+          unit_of_measurement: mL
+          mode: box
+    temperature:
+      required: true
+      example: 60
+      selector:
+        number:
+          min: 3
+          max: 99
+          step: 1
+          unit_of_measurement: "°C"
+          mode: slider

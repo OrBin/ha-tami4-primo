@@ -35,14 +35,37 @@
       },
       "problem": {
         "name": "Problem"
-      },
-      "child_lock": {
-        "name": "Child lock"
       }
     },
     "button": {
       "boil": {
         "name": "Boil"
+      }
+    },
+    "number": {
+      "daily_goal": {
+        "name": "Daily drinking goal"
+      },
+      "heating_off_after": {
+        "name": "Heating off after"
+      },
+      "cold_target_temperature": {
+        "name": "Cold water set temperature"
+      },
+      "lukewarm_target_temperature": {
+        "name": "Lukewarm water set temperature"
+      },
+      "hot_temperature_level": {
+        "name": "Hot water level"
+      },
+      "cold_cup_size": {
+        "name": "Cold water cup size"
+      },
+      "hot_cup_size": {
+        "name": "Hot water cup size"
+      },
+      "lukewarm_cup_size": {
+        "name": "Lukewarm water cup size"
       }
     },
     "sensor": {
@@ -52,23 +75,77 @@
       "hot_temperature": {
         "name": "Hot water temperature"
       },
-      "water_consumed": {
-        "name": "Water consumed"
+      "daily_water_consumed": {
+        "name": "Daily water consumed"
+      },
+      "daily_goal_progress": {
+        "name": "Daily goal progress"
       },
       "total_water_usage": {
         "name": "Total water usage"
       },
-      "filter_time": {
-        "name": "Filter time"
+      "filter_replacement_in": {
+        "name": "Filter replacement in"
       },
-      "uv_time": {
-        "name": "UV time"
+      "uv_lamp_replacement_in": {
+        "name": "UV lamp replacement in"
       },
-      "energy_saving": {
-        "name": "Energy saving"
+      "drink_status": {
+        "name": "Drink status",
+        "state": {
+          "none": "Idle",
+          "in_progress": "Preparing",
+          "ready": "Ready, press the mix button",
+          "error": "Error"
+        }
+      },
+      "boiling_temperature": {
+        "name": "Boiling temperature"
       },
       "error": {
         "name": "Error"
+      }
+    },
+    "switch": {
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "daily_goal_includes_hot": {
+        "name": "Count hot water in daily goal"
+      },
+      "wake_up_boil_1": {
+        "name": "Wake-up boil 1"
+      },
+      "wake_up_boil_2": {
+        "name": "Wake-up boil 2"
+      }
+    },
+    "time": {
+      "wake_up_boil_1_time": {
+        "name": "Wake-up boil 1 time"
+      },
+      "wake_up_boil_2_time": {
+        "name": "Wake-up boil 2 time"
+      }
+    }
+  },
+  "services": {
+    "prepare_drink": {
+      "name": "Prepare drink",
+      "description": "Prepares a drink with a set amount and temperature. When it is ready, the bar beeps twice and its mix button flashes for 30 seconds. Press the button to pour.",
+      "fields": {
+        "device_id": {
+          "name": "Water bar",
+          "description": "The water bar that prepares the drink."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "Amount of water, 50 to 1000 mL."
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "Water temperature, 3 to 99 °C."
+        }
       }
     }
   }

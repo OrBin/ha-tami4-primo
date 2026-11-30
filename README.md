@@ -16,8 +16,20 @@ polling outside the pairing window, and the Boil button are verified against a l
 - Cold and hot water temperature
 - Boiling (binary sensor) and a Boil button
 - Problem (binary sensor) and error code (`ER<n>`)
-- Water consumed, total water usage, filter time, UV time, energy saving (raw values, units not verified)
-- Child lock
+- Daily water consumed (mL) and daily goal progress (%)
+- Days until the filter and UV lamp changes (negative when overdue)
+- Drink status: idle, preparing, ready, error
+- Total water usage (raw, unit not verified)
+- Settings: daily goal, heating off after, child lock, set temperatures and cup sizes of the
+  buttons, two wake-up boil times
+
+The integration sets the bar clock (hour and minute) on every poll, as the app does.
+
+## Actions
+
+`tami4_primo.prepare_drink` prepares a drink with an amount (50-1000 mL) and a temperature
+(3-99 °C). When it is ready, the bar beeps twice and its mix button flashes for 30 seconds.
+Press the button to pour. To keep favorite drinks, make one script per drink.
 
 ## Install
 

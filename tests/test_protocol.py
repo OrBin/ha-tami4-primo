@@ -18,13 +18,24 @@ LIVE = {
     protocol.CHAR_MIX_STATUS: bytes.fromhex("00"),
     protocol.CHAR_ERROR: bytes.fromhex("00000000"),
 }
+C = protocol.ConfigId
 LIVE_CONFIG = {
-    protocol.ConfigId.CHILD_LOCK: "00000000",
-    protocol.ConfigId.ENERGY_SAVING: "1e000000",
-    protocol.ConfigId.UV_TIME: "75020000",
-    protocol.ConfigId.FILTER_TIME: "af000000",
-    protocol.ConfigId.GLOBAL_WATER_USAGE: "3c140000",
-    protocol.ConfigId.COLD_CUP_SIZE: "0e010000",
+    C.COLD_TARGET_TEMPERATURE: 10,
+    C.HOT_TARGET_TEMPERATURE: 0,
+    C.MIX_TARGET_TEMPERATURE: 36,
+    C.COLD_CUP_SIZE: 270,
+    C.HOT_CUP_SIZE: 60,
+    C.MIX_CUP_SIZE: 140,
+    C.CHILD_LOCK: 0,
+    C.ENERGY_SAVING: 30,
+    C.FIRST_ALARM: 0,
+    C.SECOND_ALARM: 0,
+    C.UV_TIME: 629,
+    C.FILTER_TIME: 175,
+    C.GLOBAL_WATER_USAGE: 5180,
+    C.BOILING_TEMPERATURE: 100,
+    C.DAILY_TARGET: 100,
+    C.DAILY_TARGET_INCLUDES_HOT: 0,
 }
 
 
@@ -32,16 +43,19 @@ class FakeBar:
     def __init__(self) -> None:
         self.selected: int | None = None
         self.writes: list[tuple[str, bytes]] = []
+        self.config = {cid: value.to_bytes(4, "little") for cid, value in LIVE_CONFIG.items()}
 
     async def read_gatt_char(self, char: str) -> bytearray:
         if char == protocol.CHAR_CONFIG_VALUE:
-            return bytearray.fromhex(LIVE_CONFIG[protocol.ConfigId(self.selected)])
+            return bytearray(self.config[protocol.ConfigId(self.selected)])
         return bytearray(LIVE[char])
 
     async def write_gatt_char(self, char: str, data: bytes, response: bool = False) -> None:
         self.writes.append((char, bytes(data)))
         if char == protocol.CHAR_CONFIG_ID:
             self.selected = data[0]
+        elif char == protocol.CHAR_CONFIG_VALUE:
+            self.config[protocol.ConfigId(self.selected)] = bytes(data)
 
 
 def test_temperatures_cold_first():
@@ -92,3 +106,44 @@ async def test_boil_and_disconnect_writes():
         (protocol.CHAR_CONFIG_ID, bytes([19])),
         (protocol.CHAR_CONFIG_VALUE, bytes([1, 0, 0, 0])),
     ]
+
+
+async def test_read_state_reads_every_setting():
+    state = await protocol.read_state(FakeBar())
+    assert state.config == LIVE_CONFIG
+    assert state.mix_status == protocol.MixStatus.NONE
+
+
+def test_alarm_bytes_match_the_app():
+    # The app writes minute, hour, on, 0.
+    alarm = protocol.Alarm(hour=7, minute=30, enabled=True)
+    assert alarm.to_config().to_bytes(4, "little") == bytes([30, 7, 1, 0])
+    assert protocol.Alarm.from_config(alarm.to_config()) == alarm
+    assert protocol.Alarm.from_config(0) == protocol.Alarm(hour=0, minute=0, enabled=False)
+
+
+async def test_machine_time_write():
+    bar = FakeBar()
+    await protocol.set_machine_time(bar, 23, 35)
+    assert bar.writes == [
+        (protocol.CHAR_CONFIG_ID, bytes([15])),
+        (protocol.CHAR_CONFIG_VALUE, bytes([35, 23, 0, 0])),
+    ]
+
+
+async def test_mix_write():
+    bar = FakeBar()
+    await protocol.start_mix(bar, 250, 60)
+    assert bar.writes == [(protocol.CHAR_MIX_HEATING, bytes([0xFA, 0, 60, 0]))]
+
+
+@pytest.mark.parametrize(("ml", "celsius"), [(40, 60), (1010, 60), (250, 2), (250, 100)])
+def test_mix_rejects_out_of_range(ml, celsius):
+    with pytest.raises(ValueError):
+        protocol.mix_payload(ml, celsius)
+
+
+async def test_write_config_round_trip():
+    bar = FakeBar()
+    await protocol.write_config(bar, C.CHILD_LOCK, 1)
+    assert await protocol.read_config(bar, C.CHILD_LOCK) == 1

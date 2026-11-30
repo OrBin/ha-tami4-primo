@@ -32,11 +32,11 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 | 0004 | write | Config parameter id, 1 byte. Selects what 0005 reads or writes |
 | 0005 | read, write | Config value, 4 bytes, little-endian |
 | 0006 | read | Temperatures, byte 0 and byte 1 in °C (see below) |
-| 0007 | read | Water consumed, 2 bytes, little-endian (unit not verified) |
+| 0007 | read | Water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal |
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
-| 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error |
+| 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
 | 000a | read | Error bitset, 4 bytes, big-endian. Lowest set bit n (from 0) = `ER<n+1>` |
-| 000b | write | Mix drink: quantity int16 LE, then temperature int16 LE |
+| 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C |
 
 ### Temperatures
 
@@ -46,29 +46,34 @@ stayed at 10 °C.
 
 ### Byte order
 
-The app writes config values little-endian, and it parses them big-endian with `ByteBuffer`.
-The live bar returns little-endian (`0e010000` = 270 ml cold cup size). Little-endian is correct.
+All values on the wire are little-endian (`0e010000` = 270 mL cold cup size). The app writes
+little-endian. Its BLE layer reverses every value it reads (`BLECommunication`), and its parsers
+then read big-endian, so the result is the same.
 
 ## Config parameter ids
 
+Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
+
 | Id | Name | Live value | Notes |
 |----|------|-----------|-------|
-| 1 | Cold target temperature | 10 | °C |
-| 2 | Hot target temperature | 0 | |
-| 3 | Mix target temperature | 36 | °C |
-| 4 | Cold cup size | 270 | ml |
-| 5 | Hot cup size | 60 | ml |
-| 6 | Mix cup size | 140 | ml |
+| 1 | Cold target temperature | 10 | °C, 3-20 |
+| 2 | Hot target temperature | 0 | Relative level 0-10. 0 is the hottest (the app slider is reversed, as for cold) |
+| 3 | Mix target temperature | 36 | °C, 20-50 ("lukewarm" button) |
+| 4 | Cold cup size | 270 | mL, 0-300 in steps of 10. 0 turns off the measured pour |
+| 5 | Hot cup size | 60 | same as 4 |
+| 6 | Mix cup size | 140 | same as 4 |
 | 7 | Child lock | 0 | 1 = on |
-| 8 | Energy saving | 30 | unit not known |
-| 9 | First alarm | 0 | bytes: minute, hour, on, 0 |
+| 8 | Energy saving | 30 | Minutes without use before the bar stops heating. 30-240, 0 = off. The bar menu calls it "heating off after" |
+| 9 | First alarm | 0 | Wake-up boil. Bytes: minute, hour, on, 0 |
 | 10 | Second alarm | 0 | same as 9 |
-| 11 | UV time | 629 | unit not known, read-only |
-| 12 | Filter time | 175 | unit not known, read-only |
-| 13 | Global water usage | 5180 | unit not known, read-only |
-| 14 | Clock definition | 0 | |
-| 15 | Machine time | 0 | bytes: minute, hour, 0, 0 |
-| 16 | Boiling temperature | 100 | °C |
-| 17 | Daily target | 100 | unit not known |
-| 18 | Daily target includes hot | 0 | |
-| 19 | Disconnect event | write only | the app writes 1 before it disconnects |
+| 11 | UV time | 629 | Days since the UV-C lamp change. The bar menu shows 360 minus this ("-269 days") |
+| 12 | Filter time | 175 | Days since the filter change. The bar menu shows 180 minus this ("5 days") |
+| 13 | Global water usage | 5180 | Unit not known, read-only |
+| 14 | Clock definition | 0 | 0 = 12 h, 1 = 24 h. The app never writes it |
+| 15 | Machine time | 0 | Write only, bytes: minute, hour, 0, 0. The app writes it on every dashboard refresh. The weekday is set on the bar only |
+| 16 | Boiling temperature | 100 | °C. The app never writes it |
+| 17 | Daily target | 100 | Tenths of a liter (100 = 10 L). App range 0.5-10 L |
+| 18 | Daily target includes hot | 0 | 1 = hot water counts toward the daily target |
+| 19 | Disconnect event | write only | The app writes 1 before it disconnects |
+
+The manual says to change the filter every 6 months or 2,000 L, and the UV-C lamp every 12 months.

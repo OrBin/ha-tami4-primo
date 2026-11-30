@@ -51,16 +51,32 @@ class ConfigId(IntEnum):
     DISCONNECT_EVENT = 19
 
 
+class MixStatus(IntEnum):
+    NONE = 0
+    IN_PROGRESS = 1
+    READY = 2
+    ERROR = 3
+
+
 # One GATT operation once hung for minutes after bonding, so bound each one.
 OP_TIMEOUT_SECONDS = 10
 
-POLLED_CONFIG = (
-    ConfigId.CHILD_LOCK,
-    ConfigId.ENERGY_SAVING,
-    ConfigId.UV_TIME,
-    ConfigId.FILTER_TIME,
-    ConfigId.GLOBAL_WATER_USAGE,
+# Every config value the bar returns. 14 (clock format) and 15 (machine time) read as 0.
+POLLED_CONFIG = tuple(
+    cid
+    for cid in ConfigId
+    if cid not in (ConfigId.CLOCK_DEFINITION, ConfigId.MACHINE_TIME, ConfigId.DISCONNECT_EVENT)
 )
+
+# The bar menu counts down from these. Live 175 and 629 showed "5 days" and "-269 days".
+FILTER_LIFETIME_DAYS = 180
+UV_LAMP_LIFETIME_DAYS = 360
+
+# Ranges of the app's "add drink" screen.
+DRINK_MIN_ML = 50
+DRINK_MAX_ML = 1000
+DRINK_MIN_CELSIUS = 3
+DRINK_MAX_CELSIUS = 99
 
 
 class GattClient(Protocol):
@@ -91,6 +107,40 @@ def parse_temperatures(data: bytes) -> tuple[int, int]:
     if len(data) < 2:
         raise ValueError(f"temperature payload too short: {data.hex()}")
     return data[0], data[1]
+
+
+@dataclass(frozen=True)
+class Alarm:
+    """A wake-up boil time. Config bytes: minute, hour, on, 0."""
+
+    hour: int
+    minute: int
+    enabled: bool
+
+    @classmethod
+    def from_config(cls, value: int) -> Alarm:
+        return cls(
+            hour=(value >> 8) & 0xFF, minute=value & 0xFF, enabled=bool((value >> 16) & 0xFF)
+        )
+
+    def to_config(self) -> int:
+        return self.minute | self.hour << 8 | int(self.enabled) << 16
+
+
+def machine_time_config(hour: int, minute: int) -> int:
+    """Config bytes: minute, hour, 0, 0. The bar has no way to set the weekday over BLE."""
+    return minute | hour << 8
+
+
+def mix_payload(quantity_ml: int, temperature_celsius: int) -> bytes:
+    if not DRINK_MIN_ML <= quantity_ml <= DRINK_MAX_ML:
+        raise ValueError(f"quantity {quantity_ml} ml is outside {DRINK_MIN_ML}-{DRINK_MAX_ML}")
+    if not DRINK_MIN_CELSIUS <= temperature_celsius <= DRINK_MAX_CELSIUS:
+        raise ValueError(
+            f"temperature {temperature_celsius} °C is outside "
+            f"{DRINK_MIN_CELSIUS}-{DRINK_MAX_CELSIUS}"
+        )
+    return quantity_ml.to_bytes(2, "little") + temperature_celsius.to_bytes(2, "little")
 
 
 def parse_le(data: bytes) -> int:
@@ -161,6 +211,21 @@ async def read_state(client: GattClient) -> PrimoState:
 
 async def start_boil(client: GattClient) -> None:
     await _write(client, CHAR_BOIL, b"\x01")
+
+
+async def set_machine_time(client: GattClient, hour: int, minute: int) -> None:
+    """The app sets the bar clock on every dashboard refresh."""
+    await write_config(client, ConfigId.MACHINE_TIME, machine_time_config(hour, minute))
+
+
+async def start_mix(client: GattClient, quantity_ml: int, temperature_celsius: int) -> None:
+    """Prepare a drink. When it is ready, the bar beeps and waits for its mix button."""
+    await _write(client, CHAR_MIX_HEATING, mix_payload(quantity_ml, temperature_celsius))
+
+
+async def read_mix_status(client: GattClient) -> int:
+    data = await _read(client, CHAR_MIX_STATUS)
+    return data[0] if data else MixStatus.NONE
 
 
 async def send_disconnect_event(client: GattClient) -> None:

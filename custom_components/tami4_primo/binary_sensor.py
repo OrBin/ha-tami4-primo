@@ -8,13 +8,12 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import PrimoConfigEntry
 from .entity import PrimoEntity
-from .protocol import ConfigId, PrimoState
+from .protocol import PrimoState
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,12 +33,6 @@ BINARY_SENSORS = (
         translation_key="problem",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda s: s.error_code is not None,
-    ),
-    PrimoBinarySensorDescription(
-        key="child_lock",
-        translation_key="child_lock",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda s: bool(s.config.get(ConfigId.CHILD_LOCK)),
     ),
 )
 
@@ -61,5 +54,7 @@ class PrimoBinarySensor(PrimoEntity, BinarySensorEntity):
         self.entity_description = description
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
+        if self.coordinator.data is None:
+            return None
         return self.entity_description.value_fn(self.coordinator.data)
