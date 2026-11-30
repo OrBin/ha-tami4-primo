@@ -8,8 +8,8 @@ The Primo Connect has no cloud. Its app talks to it only over Bluetooth.
 
 ## Status
 
-Early. The protocol is verified against a live bar from a Mac. The integration is not tested in
-Home Assistant yet.
+Working on Home Assistant OS 2026.11 with the Raspberry Pi built-in Bluetooth adapter: pairing,
+polling outside the pairing window, and the Boil button are verified against a live bar.
 
 ## Entities
 

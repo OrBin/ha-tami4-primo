@@ -5,15 +5,20 @@ This document comes from the official Primo-Connect Android app
 connectivity FW `0.10.2.1`) confirmed it on 2026-11-30. Where the bar and the app disagree, this
 document follows the bar.
 
-## Connection
+## Connection and pairing
 
 - The bar advertises as `Primo` with service UUID `f1420001-cc9c-9cac-e040-f27d574111bb`.
-- The bar accepts a connection only after you start pairing on the bar:
+- A new device must bond during the pairing window:
   OK > Settings > Bluetooth connection settings > Bluetooth pairing > OK.
-  Outside that window, connection attempts time out.
-- The bar keeps up to 6 paired devices. Only one device can be connected at a time.
-- We do not know yet if a paired device can reconnect outside the pairing window.
-  A Mac failed to reconnect. macOS rotates its BLE address, so this result does not prove the rule.
+  The window lasts about two minutes. The bar beeps twice when bonding succeeds.
+- Bonding is LE Secure Connections, Just Works. The bar asks for a confirmation, so BlueZ needs
+  a pairing agent. Home Assistant OS has none, and without one bluetoothd fails with
+  "No agent available for request type 2". The integration registers a temporary agent that
+  confirms only the bar, and only during the pairing window.
+- The bar does not start pairing by itself. Call Pair() explicitly right after connecting.
+- After bonding, the bar accepts the device outside the pairing window. The link is encrypted
+  with the stored key.
+- The bar keeps up to 6 bonded devices. Only one device can be connected at a time.
 - Before it disconnects, the app writes the disconnect event (config 19 = 1).
 
 ## Characteristics
@@ -35,9 +40,9 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 
 ### Temperatures
 
-The app names byte 0 "hot" and byte 1 "cold". The live bar read `[11, 51]` with a cold target of
-10 °C. We take byte 0 as cold and byte 1 as hot. To verify, watch which byte rises while the bar
-boils.
+The app names byte 0 "hot" and byte 1 "cold". The bar does the opposite: byte 0 is cold and
+byte 1 is hot. A boil test on 2026-11-30 showed byte 1 rising from 56 to 99 °C while byte 0
+stayed at 10 °C.
 
 ### Byte order
 

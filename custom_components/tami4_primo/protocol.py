@@ -86,7 +86,7 @@ class PrimoState:
 def parse_temperatures(data: bytes) -> tuple[int, int]:
     """Return (cold, hot) in °C.
 
-    The app labels byte 0 "hot", but a live bar read 11 °C there with a 10 °C cold target.
+    The app labels byte 0 "hot", but a boil test showed only byte 1 rising (56 → 99 °C).
     """
     if len(data) < 2:
         raise ValueError(f"temperature payload too short: {data.hex()}")
