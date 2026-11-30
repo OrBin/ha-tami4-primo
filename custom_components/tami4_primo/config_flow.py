@@ -16,6 +16,7 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 
 from . import protocol
+from .bluez_agent import confirm_pairing_with
 from .const import (
     CONF_CONNECTIVITY_FIRMWARE,
     CONF_FIRMWARE,
@@ -149,6 +150,11 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_connect_within_window(self) -> tuple[str, str] | None:
+        assert self._address is not None
+        async with confirm_pairing_with(self._address):
+            return await self._async_retry_connect()
+
+    async def _async_retry_connect(self) -> tuple[str, str] | None:
         """Retry until the bar's pairing window lets us in."""
         assert self._address is not None
         _LOGGER.info("Connecting to Tami4 Primo %s for pairing", self._address)
