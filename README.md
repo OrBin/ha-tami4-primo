@@ -19,7 +19,7 @@ polling outside the pairing window, and the Boil button are verified against a l
 - Daily water consumed (mL) and daily goal progress (%)
 - Filter and UV lamp life left, in days (negative when overdue). Reset the counters on the bar
 - Drink status: idle, preparing, ready, error
-- Total water usage (raw, unit not verified)
+- Total water usage (L, all the water the bar produced)
 - Settings: daily goal, heating timeout (minutes without use before the bar stops heating), child lock, set temperatures and cup sizes of the
   buttons, two wake-up boil times
 

@@ -32,7 +32,7 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 | 0004 | write | Config parameter id, 1 byte. Selects what 0005 reads or writes |
 | 0005 | read, write | Config value, 4 bytes, little-endian |
 | 0006 | read | Temperatures, byte 0 and byte 1 in °C (see below) |
-| 0007 | read | Water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal |
+| 0007 | read | Water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal. It rises during a pour (a 1 L drink read 166, 333, then 1100) |
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
 | 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
 | 000a | read | Error bitset, 4 bytes, big-endian. Lowest set bit n (from 0) = `ER<n+1>` |
@@ -75,7 +75,7 @@ Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 | 10 | Second alarm | 0 | same as 9 |
 | 11 | UV time | 629 | Days since the UV-C lamp change. The bar menu shows 360 minus this ("-269 days"). Reset on the bar only |
 | 12 | Filter time | 175 | Days since the filter change. The bar menu shows 180 minus this ("5 days"). Reset on the bar only. The home screen already shows "replace filter" at 5 days left |
-| 13 | Global water usage | 5180 | Unit not known, read-only |
+| 13 | Global water usage | 5180 | Liters the bar produced, read-only. A 1 L pour on 2026-12-01 moved it to 5181 |
 | 14 | Clock definition | 0 | 0 = 12 h, 1 = 24 h. The app never writes it |
 | 15 | Machine time | 0 | Write only, bytes: minute, hour, 0, 0. The app writes it on every dashboard refresh. Verified 2026-12-01: the bar showed the right time after one write. The weekday is set on the bar only |
 | 16 | Boiling temperature | 100 | °C. The app never writes it |

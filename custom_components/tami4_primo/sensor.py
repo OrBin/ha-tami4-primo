@@ -81,11 +81,13 @@ SENSORS = (
         native_unit_of_measurement=PERCENTAGE,
         value_fn=_daily_goal_percent,
     ),
-    # Unit not known yet. A measured pour will show it.
+    # A 1 L pour on 2026-12-01 moved it from 5180 to 5181.
     PrimoSensorDescription(
         key="total_water_usage",
         translation_key="total_water_usage",
+        device_class=SensorDeviceClass.WATER,
         state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
         value_fn=lambda s: s.config.get(ConfigId.GLOBAL_WATER_USAGE),
     ),
     PrimoSensorDescription(
