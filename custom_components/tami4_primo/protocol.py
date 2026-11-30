@@ -6,6 +6,7 @@ See docs/PROTOCOL.md.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Protocol
@@ -49,6 +50,9 @@ class ConfigId(IntEnum):
     DAILY_TARGET_INCLUDES_HOT = 18
     DISCONNECT_EVENT = 19
 
+
+# One GATT operation once hung for minutes after bonding, so bound each one.
+OP_TIMEOUT_SECONDS = 10
 
 POLLED_CONFIG = (
     ConfigId.CHILD_LOCK,
@@ -110,30 +114,38 @@ def parse_connectivity_firmware(data: bytes) -> str:
     return ".".join(str(b) for b in data[:4])
 
 
+async def _read(client: GattClient, char: str) -> bytes:
+    async with asyncio.timeout(OP_TIMEOUT_SECONDS):
+        return bytes(await client.read_gatt_char(char))
+
+
+async def _write(client: GattClient, char: str, data: bytes) -> None:
+    async with asyncio.timeout(OP_TIMEOUT_SECONDS):
+        await client.write_gatt_char(char, data, response=True)
+
+
 async def read_config(client: GattClient, config_id: ConfigId) -> int:
-    await client.write_gatt_char(CHAR_CONFIG_ID, bytes([config_id]), response=True)
-    return parse_le(bytes(await client.read_gatt_char(CHAR_CONFIG_VALUE)))
+    await _write(client, CHAR_CONFIG_ID, bytes([config_id]))
+    return parse_le(await _read(client, CHAR_CONFIG_VALUE))
 
 
 async def write_config(client: GattClient, config_id: ConfigId, value: int) -> None:
-    await client.write_gatt_char(CHAR_CONFIG_ID, bytes([config_id]), response=True)
-    await client.write_gatt_char(CHAR_CONFIG_VALUE, value.to_bytes(4, "little"), response=True)
+    await _write(client, CHAR_CONFIG_ID, bytes([config_id]))
+    await _write(client, CHAR_CONFIG_VALUE, value.to_bytes(4, "little"))
 
 
 async def read_firmware(client: GattClient) -> tuple[str, str]:
-    main = parse_firmware(bytes(await client.read_gatt_char(CHAR_FIRMWARE)))
-    connectivity = parse_connectivity_firmware(
-        bytes(await client.read_gatt_char(CHAR_CONNECTIVITY_FIRMWARE))
-    )
+    main = parse_firmware(await _read(client, CHAR_FIRMWARE))
+    connectivity = parse_connectivity_firmware(await _read(client, CHAR_CONNECTIVITY_FIRMWARE))
     return main, connectivity
 
 
 async def read_state(client: GattClient) -> PrimoState:
-    cold, hot = parse_temperatures(bytes(await client.read_gatt_char(CHAR_TEMPERATURE)))
-    consumed = parse_le(bytes(await client.read_gatt_char(CHAR_WATER_CONSUMED)))
-    boil = bytes(await client.read_gatt_char(CHAR_BOIL))
-    mix = bytes(await client.read_gatt_char(CHAR_MIX_STATUS))
-    error = bytes(await client.read_gatt_char(CHAR_ERROR))
+    cold, hot = parse_temperatures(await _read(client, CHAR_TEMPERATURE))
+    consumed = parse_le(await _read(client, CHAR_WATER_CONSUMED))
+    boil = await _read(client, CHAR_BOIL)
+    mix = await _read(client, CHAR_MIX_STATUS)
+    error = await _read(client, CHAR_ERROR)
     config = {cid: await read_config(client, cid) for cid in POLLED_CONFIG}
     return PrimoState(
         cold_temperature=cold,
@@ -148,7 +160,7 @@ async def read_state(client: GattClient) -> PrimoState:
 
 
 async def start_boil(client: GattClient) -> None:
-    await client.write_gatt_char(CHAR_BOIL, b"\x01", response=True)
+    await _write(client, CHAR_BOIL, b"\x01")
 
 
 async def send_disconnect_event(client: GattClient) -> None:

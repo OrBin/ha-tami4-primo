@@ -22,6 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 CONNECTION_ERRORS = (BleakError, TimeoutError)
+DISCONNECT_TIMEOUT_SECONDS = 10
 
 
 class DeviceNotFound(BleakError):
@@ -42,9 +43,12 @@ async def async_run_session[T](
     address: str,
     action: Callable[[BleakClientWithServiceCache], Awaitable[T]],
     max_attempts: int = 3,
+    use_services_cache: bool = True,
 ) -> T:
     async with _device_lock(hass, address):
-        return await _async_run_session_locked(hass, address, action, max_attempts)
+        return await _async_run_session_locked(
+            hass, address, action, max_attempts, use_services_cache
+        )
 
 
 async def _async_run_session_locked[T](
@@ -52,6 +56,7 @@ async def _async_run_session_locked[T](
     address: str,
     action: Callable[[BleakClientWithServiceCache], Awaitable[T]],
     max_attempts: int,
+    use_services_cache: bool,
 ) -> T:
     ble_device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
     if ble_device is None:
@@ -61,6 +66,7 @@ async def _async_run_session_locked[T](
         ble_device,
         ble_device.name or address,
         max_attempts=max_attempts,
+        use_services_cache=use_services_cache,
     )
     try:
         return await action(client)
@@ -70,7 +76,11 @@ async def _async_run_session_locked[T](
                 await protocol.send_disconnect_event(client)
             except CONNECTION_ERRORS as err:
                 _LOGGER.debug("Disconnect event to %s failed: %s", address, err)
-        await client.disconnect()
+        try:
+            async with asyncio.timeout(DISCONNECT_TIMEOUT_SECONDS):
+                await client.disconnect()
+        except CONNECTION_ERRORS as err:
+            _LOGGER.debug("Disconnect from %s failed: %s", address, err)
 
 
 class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):

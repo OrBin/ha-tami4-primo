@@ -38,14 +38,28 @@ async def _pair_and_identify(client: BleakClientWithServiceCache) -> tuple[str, 
     pairing by itself. An explicit Pair() reaches its confirmation request, which the
     temporary BlueZ agent answers.
     """
+    chars = sorted(c.uuid[4:8] for s in client.services for c in s.characteristics)
+    _LOGGER.debug("Connected to %s, characteristics: %s", client.address, chars)
     try:
         async with asyncio.timeout(30):
             await client.pair()
     except (*CONNECTION_ERRORS, NotImplementedError) as err:
         _LOGGER.debug("Bonding with %s failed: %s: %s", client.address, type(err).__name__, err)
     else:
-        _LOGGER.debug("Bonded with %s", client.address)
-    return await protocol.read_firmware(client)
+        _LOGGER.debug("Bonded with %s, connected: %s", client.address, client.is_connected)
+    try:
+        firmware = await protocol.read_firmware(client)
+    except CONNECTION_ERRORS as err:
+        _LOGGER.debug(
+            "Reading firmware from %s failed: %s: %s (connected: %s)",
+            client.address,
+            type(err).__name__,
+            err,
+            client.is_connected,
+        )
+        raise
+    _LOGGER.debug("Read firmware %s from %s", firmware, client.address)
+    return firmware
 
 
 class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -165,7 +179,11 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
                 # An attempt hung once with no error, so bound each one.
                 async with asyncio.timeout(ATTEMPT_TIMEOUT_SECONDS):
                     firmware = await async_run_session(
-                        self.hass, self._address, _pair_and_identify, max_attempts=1
+                        self.hass,
+                        self._address,
+                        _pair_and_identify,
+                        max_attempts=1,
+                        use_services_cache=False,
                     )
             except CONNECTION_ERRORS as err:
                 _LOGGER.debug(

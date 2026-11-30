@@ -8,4 +8,5 @@ CONF_CONNECTIVITY_FIRMWARE = "connectivity_firmware"
 UPDATE_INTERVAL = timedelta(minutes=5)
 BOILING_UPDATE_INTERVAL = timedelta(seconds=30)
 
-PAIRING_WINDOW_SECONDS = 90
+# The bar keeps its pairing window open for about two minutes.
+PAIRING_WINDOW_SECONDS = 120

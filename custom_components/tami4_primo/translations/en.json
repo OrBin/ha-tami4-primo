@@ -10,7 +10,7 @@
       },
       "pair": {
         "title": "Pair with the water bar",
-        "description": "On the bar, press OK and go to Settings > Bluetooth connection settings > Bluetooth pairing, then press OK. When the bar shows that pairing started, press Submit. Home Assistant tries to connect to {address} for 90 seconds."
+        "description": "On the bar, press OK and go to Settings > Bluetooth connection settings > Bluetooth pairing, then press OK. When the bar shows that pairing started, press Submit. Home Assistant tries to connect to {address} for 2 minutes."
       },
       "pair_failed": {
         "title": "Pairing failed",
@@ -25,7 +25,7 @@
       "no_devices_found": "No Tami4 Primo Connect found over Bluetooth."
     },
     "progress": {
-      "connecting": "Connecting to {address}. This can take up to 90 seconds. Keep the bar in pairing mode."
+      "connecting": "Connecting to {address}. This can take up to 2 minutes. Keep the bar in pairing mode."
     }
   },
   "entity": {
