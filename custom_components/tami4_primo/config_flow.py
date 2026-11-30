@@ -13,6 +13,7 @@ from homeassistant.components.bluetooth import (
 )
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import callback
 
 from . import protocol
 from .const import (
@@ -24,6 +25,7 @@ from .const import (
 from .coordinator import CONNECTION_ERRORS, async_run_session
 
 ATTEMPT_TIMEOUT_SECONDS = 45
+RETRY_DELAY_SECONDS = 5
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -49,6 +51,11 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
         self._discovered: dict[str, BluetoothServiceInfoBleak] = {}
         self._connect_task: asyncio.Task[tuple[str, str] | None] | None = None
         self._firmware: tuple[str, str] | None = None
+
+    @callback
+    def async_remove(self) -> None:
+        if self._connect_task is not None:
+            self._connect_task.cancel()
 
     async def async_step_bluetooth(
         self, discovery_info: BluetoothServiceInfoBleak
@@ -157,7 +164,7 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
                     type(err).__name__,
                     err,
                 )
-                await asyncio.sleep(2)
+                await asyncio.sleep(RETRY_DELAY_SECONDS)
             except Exception:
                 _LOGGER.exception("Unexpected error while pairing with %s", self._address)
                 return None

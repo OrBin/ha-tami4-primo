@@ -28,11 +28,30 @@ class DeviceNotFound(BleakError):
     """Home Assistant has no connectable advertisement for the bar."""
 
 
+def _device_lock(hass: HomeAssistant, address: str) -> asyncio.Lock:
+    """One lock per bar, shared by setup flows and the coordinator.
+
+    Parallel connects to the same bar fail in BlueZ with InProgress and break pairing.
+    """
+    locks: dict[str, asyncio.Lock] = hass.data.setdefault(DOMAIN, {}).setdefault("locks", {})
+    return locks.setdefault(address, asyncio.Lock())
+
+
 async def async_run_session[T](
     hass: HomeAssistant,
     address: str,
     action: Callable[[BleakClientWithServiceCache], Awaitable[T]],
     max_attempts: int = 3,
+) -> T:
+    async with _device_lock(hass, address):
+        return await _async_run_session_locked(hass, address, action, max_attempts)
+
+
+async def _async_run_session_locked[T](
+    hass: HomeAssistant,
+    address: str,
+    action: Callable[[BleakClientWithServiceCache], Awaitable[T]],
+    max_attempts: int,
 ) -> T:
     ble_device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
     if ble_device is None:
@@ -66,12 +85,9 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
             update_interval=UPDATE_INTERVAL,
         )
         self.address: str = entry.data[CONF_ADDRESS]
-        # The bar accepts one connection at a time.
-        self._lock = asyncio.Lock()
 
     async def _session[T](self, action: Callable[[BleakClientWithServiceCache], Awaitable[T]]) -> T:
-        async with self._lock:
-            return await async_run_session(self.hass, self.address, action)
+        return await async_run_session(self.hass, self.address, action)
 
     async def _async_update_data(self) -> protocol.PrimoState:
         try:
