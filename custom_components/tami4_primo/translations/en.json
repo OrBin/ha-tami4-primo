@@ -1,0 +1,44 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "description": "Choose the water bar.",
+        "data": {
+          "address": "Device"
+        }
+      },
+      "pair": {
+        "title": "Pair with the water bar",
+        "description": "On the bar, press OK and go to Settings > Bluetooth connection settings > Bluetooth pairing, then press OK. When the bar shows that pairing started, press Submit. Home Assistant tries to connect to {address} for 90 seconds."
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect. Start pairing on the bar again, then press Submit."
+    },
+    "abort": {
+      "already_configured": "This water bar is already configured.",
+      "no_devices_found": "No Tami4 Primo Connect found over Bluetooth."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "boiling": { "name": "Boiling" },
+      "problem": { "name": "Problem" },
+      "child_lock": { "name": "Child lock" }
+    },
+    "button": {
+      "boil": { "name": "Boil" }
+    },
+    "sensor": {
+      "cold_temperature": { "name": "Cold water temperature" },
+      "hot_temperature": { "name": "Hot water temperature" },
+      "water_consumed": { "name": "Water consumed" },
+      "total_water_usage": { "name": "Total water usage" },
+      "filter_time": { "name": "Filter time" },
+      "uv_time": { "name": "UV time" },
+      "energy_saving": { "name": "Energy saving" },
+      "error": { "name": "Error" }
+    }
+  }
+}

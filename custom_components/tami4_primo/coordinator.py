@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING
+
+from bleak.exc import BleakError
+from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
+from homeassistant.components import bluetooth
+from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from . import protocol
+from .const import BOILING_UPDATE_INTERVAL, DOMAIN, UPDATE_INTERVAL
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
+
+
+CONNECTION_ERRORS = (BleakError, TimeoutError)
+
+
+class DeviceNotFound(BleakError):
+    """Home Assistant has no connectable advertisement for the bar."""
+
+
+async def async_run_session[T](
+    hass: HomeAssistant,
+    address: str,
+    action: Callable[[BleakClientWithServiceCache], Awaitable[T]],
+    max_attempts: int = 3,
+) -> T:
+    ble_device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
+    if ble_device is None:
+        raise DeviceNotFound(f"No connectable Bluetooth adapter or proxy sees {address}")
+    client = await establish_connection(
+        BleakClientWithServiceCache,
+        ble_device,
+        ble_device.name or address,
+        max_attempts=max_attempts,
+    )
+    try:
+        return await action(client)
+    finally:
+        try:
+            await protocol.send_disconnect_event(client)
+        except CONNECTION_ERRORS as err:
+            _LOGGER.debug("Disconnect event to %s failed: %s", address, err)
+        await client.disconnect()
+
+
+class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
+    config_entry: ConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.data[CONF_ADDRESS]}",
+            update_interval=UPDATE_INTERVAL,
+        )
+        self.address: str = entry.data[CONF_ADDRESS]
+        # The bar accepts one connection at a time.
+        self._lock = asyncio.Lock()
+
+    async def _session[T](self, action: Callable[[BleakClientWithServiceCache], Awaitable[T]]) -> T:
+        async with self._lock:
+            return await async_run_session(self.hass, self.address, action)
+
+    async def _async_update_data(self) -> protocol.PrimoState:
+        try:
+            state = await self._session(protocol.read_state)
+        except CONNECTION_ERRORS as err:
+            raise UpdateFailed(f"Cannot read Tami4 Primo {self.address}: {err}") from err
+        _LOGGER.debug("Tami4 Primo %s state: %s", self.address, state)
+        self.update_interval = BOILING_UPDATE_INTERVAL if state.boiling else UPDATE_INTERVAL
+        return state
+
+    async def async_boil(self) -> None:
+        await self._session(protocol.start_boil)
+        await self.async_request_refresh()
