@@ -28,7 +28,9 @@ The integration sets the bar clock (hour and minute) on every poll, as the app d
 ## Actions
 
 `tami4_primo.prepare_drink` prepares a drink with an amount (50-1000 mL) and a temperature
-(3-99 °C). When it is ready, the bar beeps twice and its mix button flashes for 30 seconds.
+(3-99 °C). The bar pours a drink only when its hot water is above 85 °C, so the action boils
+the water first when needed. When the drink is ready, the bar beeps twice and its mix button
+flashes for 30 seconds.
 Press the button to pour. To keep favorite drinks, make one script per drink.
 
 ## Install

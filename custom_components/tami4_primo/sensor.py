@@ -29,6 +29,8 @@ DRINK_STATUS = {
     MixStatus.READY: "ready",
     MixStatus.ERROR: "error",
 }
+# Not a bar status: the integration heats the water before it sends a drink.
+DRINK_HEATING = "heating"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -104,7 +106,7 @@ SENSORS = (
         key="drink_status",
         translation_key="drink_status",
         device_class=SensorDeviceClass.ENUM,
-        options=list(DRINK_STATUS.values()),
+        options=[*DRINK_STATUS.values(), DRINK_HEATING],
         value_fn=lambda s: DRINK_STATUS.get(s.mix_status),
     ),
     PrimoSensorDescription(
@@ -142,6 +144,8 @@ class PrimoSensor(PrimoEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | float | str | None:
+        if self.entity_description.key == "drink_status" and self.coordinator.drink_heating:
+            return DRINK_HEATING
         if self.coordinator.data is None:
             return None
         return self.entity_description.value_fn(self.coordinator.data)

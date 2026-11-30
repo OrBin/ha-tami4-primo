@@ -191,7 +191,7 @@ async def read_firmware(client: GattClient) -> tuple[str, str]:
 
 
 async def read_state(client: GattClient) -> PrimoState:
-    cold, hot = parse_temperatures(await _read(client, CHAR_TEMPERATURE))
+    cold, hot = await read_temperatures(client)
     consumed = parse_le(await _read(client, CHAR_WATER_CONSUMED))
     boil = await _read(client, CHAR_BOIL)
     mix = await _read(client, CHAR_MIX_STATUS)
@@ -207,6 +207,10 @@ async def read_state(client: GattClient) -> PrimoState:
         error_raw=error.hex(),
         config=config,
     )
+
+
+async def read_temperatures(client: GattClient) -> tuple[int, int]:
+    return parse_temperatures(await _read(client, CHAR_TEMPERATURE))
 
 
 async def start_boil(client: GattClient) -> None:

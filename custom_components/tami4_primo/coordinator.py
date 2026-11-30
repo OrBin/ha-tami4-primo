@@ -32,9 +32,15 @@ DISCONNECT_TIMEOUT_SECONDS = 10
 DRINK_POLL_SECONDS = 2
 # If the status never leaves NONE within this time, the bar did not take the drink.
 DRINK_START_GRACE_SECONDS = 15
-# Heating from energy saving takes minutes, and the bar then waits 30 s for the button.
+# The bar then waits 30 s for the button.
 DRINK_FOLLOW_SECONDS = 15 * 60
 ACTIVE_MIX = (MixStatus.IN_PROGRESS, MixStatus.READY)
+
+# The bar pours hot or mixed water only above 85 °C (manual). Below it, a drink still
+# reports READY, but the mix button does nothing. Seen live on 2026-12-01 at 74 °C.
+HOT_READY_CELSIUS = 85
+HEAT_POLL_SECONDS = 5
+HEAT_TIMEOUT_SECONDS = 10 * 60
 
 
 class DeviceNotFound(BleakError):
@@ -108,6 +114,7 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         )
         self.address: str = entry.data[CONF_ADDRESS]
         self._drink_task: asyncio.Task[None] | None = None
+        self.drink_heating = False
 
     async def _session[T](self, action: Callable[[BleakClientWithServiceCache], Awaitable[T]]) -> T:
         return await async_run_session(self.hass, self.address, action)
@@ -190,8 +197,26 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         self, quantity_ml: int, temperature_celsius: int, started: asyncio.Future[None]
     ) -> None:
         async def action(client: BleakClientWithServiceCache) -> None:
+            _, hot = await protocol.read_temperatures(client)
+            if hot <= HOT_READY_CELSIUS:
+                await protocol.start_boil(client)
+                self.drink_heating = True
+                self.async_update_listeners()
+                started.set_result(None)
+                if not await self._async_wait_for_hot(client):
+                    _LOGGER.warning(
+                        "Hot water stayed at or below %s °C, so the drink was not sent",
+                        HOT_READY_CELSIUS,
+                    )
+                    return
             await protocol.start_mix(client, quantity_ml, temperature_celsius)
-            started.set_result(None)
+            if not started.done():
+                started.set_result(None)
+            self.drink_heating = False
+            if self.data is not None:
+                self.async_set_updated_data(replace(self.data, mix_status=MixStatus.IN_PROGRESS))
+            else:
+                self.async_update_listeners()
             # Stay connected: the app does too, and a disconnect can cancel the drink.
             await self._async_follow_drink(client)
 
@@ -199,12 +224,27 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
             await self._session(action)
         except CONNECTION_ERRORS as err:
             if started.done():
-                _LOGGER.warning("Lost the water bar while following the drink: %s", err)
+                _LOGGER.warning("Lost the water bar while preparing the drink: %s", err)
             else:
                 started.set_exception(HomeAssistantError(f"Cannot start the drink: {err}"))
         finally:
             if not started.done():
                 started.cancel()
+            if self.drink_heating:
+                self.drink_heating = False
+                self.async_update_listeners()
+
+    async def _async_wait_for_hot(self, client: BleakClientWithServiceCache) -> bool:
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        while loop.time() - start < HEAT_TIMEOUT_SECONDS:
+            await asyncio.sleep(HEAT_POLL_SECONDS)
+            _, hot = await protocol.read_temperatures(client)
+            if self.data is not None and self.data.hot_temperature != hot:
+                self.async_set_updated_data(replace(self.data, hot_temperature=hot))
+            if hot > HOT_READY_CELSIUS:
+                return True
+        return False
 
     async def _async_follow_drink(self, client: BleakClientWithServiceCache) -> None:
         loop = asyncio.get_running_loop()

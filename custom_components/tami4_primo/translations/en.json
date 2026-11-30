@@ -94,6 +94,7 @@
         "name": "Drink status",
         "state": {
           "none": "Idle",
+          "heating": "Heating water",
           "in_progress": "Preparing",
           "ready": "Ready, press the mix button",
           "error": "Error"
@@ -132,7 +133,7 @@
   "services": {
     "prepare_drink": {
       "name": "Prepare drink",
-      "description": "Prepares a drink with a set amount and temperature. When it is ready, the bar beeps twice and its mix button flashes for 30 seconds. Press the button to pour.",
+      "description": "Prepares a drink with a set amount and temperature. The bar pours only when its hot water is above 85 °C, so this action boils the water first when needed. When the drink is ready, the bar beeps twice and its mix button flashes for 30 seconds. Press the button to pour.",
       "fields": {
         "device_id": {
           "name": "Water bar",
