@@ -23,6 +23,8 @@ from .const import (
 )
 from .coordinator import CONNECTION_ERRORS, async_run_session
 
+ATTEMPT_TIMEOUT_SECONDS = 45
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -44,6 +46,8 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
         self._address: str | None = None
         self._name: str = "Tami4 Primo"
         self._discovered: dict[str, BluetoothServiceInfoBleak] = {}
+        self._connect_task: asyncio.Task[tuple[str, str] | None] | None = None
+        self._firmware: tuple[str, str] | None = None
 
     async def async_step_bluetooth(
         self, discovery_info: BluetoothServiceInfoBleak
@@ -79,40 +83,86 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the instructions, then connect in a background task.
+
+        The connection runs as a progress task, so a client that drops the HTTP request
+        does not cancel it mid-pairing.
+        """
         assert self._address is not None
-        errors: dict[str, str] = {}
+        if user_input is None and self._connect_task is None:
+            return self.async_show_form(
+                step_id="pair", description_placeholders={"address": self._address}
+            )
+        if self._connect_task is None:
+            self._connect_task = self.hass.async_create_task(
+                self._async_connect_within_window(), eager_start=False
+            )
+        if not self._connect_task.done():
+            return self.async_show_progress(
+                step_id="pair",
+                progress_action="connecting",
+                progress_task=self._connect_task,
+                description_placeholders={"address": self._address},
+            )
+        self._firmware = self._connect_task.result()
+        self._connect_task = None
+        if self._firmware is None:
+            return self.async_show_progress_done(next_step_id="pair_failed")
+        return self.async_show_progress_done(next_step_id="finish")
+
+    async def async_step_pair_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         if user_input is not None:
-            firmware = await self._async_connect_within_window()
-            if firmware is None:
-                errors["base"] = "cannot_connect"
-            else:
-                main, connectivity = firmware
-                return self.async_create_entry(
-                    title=self._name,
-                    data={
-                        CONF_ADDRESS: self._address,
-                        CONF_FIRMWARE: main,
-                        CONF_CONNECTIVITY_FIRMWARE: connectivity,
-                    },
-                )
+            return await self.async_step_pair(user_input)
         return self.async_show_form(
-            step_id="pair",
+            step_id="pair_failed",
             description_placeholders={"address": self._address},
-            errors=errors,
+            errors={"base": "cannot_connect"},
+        )
+
+    async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        assert self._firmware is not None
+        main, connectivity = self._firmware
+        return self.async_create_entry(
+            title=self._name,
+            data={
+                CONF_ADDRESS: self._address,
+                CONF_FIRMWARE: main,
+                CONF_CONNECTIVITY_FIRMWARE: connectivity,
+            },
         )
 
     async def _async_connect_within_window(self) -> tuple[str, str] | None:
         """Retry until the bar's pairing window lets us in."""
         assert self._address is not None
+        _LOGGER.info("Connecting to Tami4 Primo %s for pairing", self._address)
         deadline = time.monotonic() + PAIRING_WINDOW_SECONDS
+        attempt = 0
         while time.monotonic() < deadline:
+            attempt += 1
+            _LOGGER.debug("Pairing attempt %s with %s", attempt, self._address)
             try:
-                return await async_run_session(
-                    self.hass, self._address, _pair_and_identify, max_attempts=1
-                )
+                # An attempt hung once with no error, so bound each one.
+                async with asyncio.timeout(ATTEMPT_TIMEOUT_SECONDS):
+                    firmware = await async_run_session(
+                        self.hass, self._address, _pair_and_identify, max_attempts=1
+                    )
             except CONNECTION_ERRORS as err:
-                _LOGGER.debug("Pairing attempt with %s failed: %s", self._address, err)
+                _LOGGER.debug(
+                    "Pairing attempt %s with %s failed: %s: %s",
+                    attempt,
+                    self._address,
+                    type(err).__name__,
+                    err,
+                )
                 await asyncio.sleep(2)
+            except Exception:
+                _LOGGER.exception("Unexpected error while pairing with %s", self._address)
+                return None
+            else:
+                _LOGGER.info("Paired with Tami4 Primo %s, firmware %s", self._address, firmware)
+                return firmware
         _LOGGER.warning(
             "Could not connect to Tami4 Primo %s within %s s",
             self._address,

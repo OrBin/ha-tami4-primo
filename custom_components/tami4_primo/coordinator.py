@@ -46,10 +46,11 @@ async def async_run_session[T](
     try:
         return await action(client)
     finally:
-        try:
-            await protocol.send_disconnect_event(client)
-        except CONNECTION_ERRORS as err:
-            _LOGGER.debug("Disconnect event to %s failed: %s", address, err)
+        if client.is_connected:
+            try:
+                await protocol.send_disconnect_event(client)
+            except CONNECTION_ERRORS as err:
+                _LOGGER.debug("Disconnect event to %s failed: %s", address, err)
         await client.disconnect()
 
 
