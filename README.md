@@ -34,6 +34,141 @@ the water first when needed. When the drink is ready, the bar beeps twice and it
 flashes for 30 seconds.
 Press the button to pour. To keep favorite drinks, make one script per drink.
 
+## Example dashboard
+
+![A dashboard view with the bar status and four drink buttons](docs/images/dashboard.png)
+
+The view below shows the bar status and has a button for each favorite drink. To add it:
+
+1. Find the device ID of the bar. Go to **Settings** > **Devices & services** > **Devices** and
+   open the bar. The device ID is the last part of the page URL.
+2. Open a dashboard, select the pencil icon, and add a view.
+3. Select the three dots of the view, then **Edit in YAML**.
+4. Paste the YAML, and replace `YOUR_DEVICE_ID` with the device ID.
+
+The entity IDs are the default ones. If you renamed the bar, change them too. A drink button
+only prepares the drink: press the mix button on the bar to pour it.
+
+```yaml
+title: Tami4
+path: tami4
+icon: mdi:cup-water
+type: sections
+max_columns: 2
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Status
+        icon: mdi:information-outline
+      - type: tile
+        entity: sensor.tami4_primo_drink_status
+        name: Drink
+        icon: mdi:cup
+      - type: tile
+        entity: sensor.tami4_primo_hot_water_temperature
+        name: Hot water
+        icon: mdi:thermometer-high
+        color: red
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.tami4_primo_cold_water_temperature
+        name: Cold water
+        icon: mdi:thermometer-low
+        color: blue
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.tami4_primo_daily_water_consumed
+        name: Cold water drank today
+        icon: mdi:cup-water
+        color: light-blue
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: binary_sensor.tami4_primo_problem
+        name: Problem
+        grid_options:
+          columns: 6
+      # Shows if the bar is boiling. A tap starts a boil.
+      - type: tile
+        entity: binary_sensor.tami4_primo_boiling
+        name: Boil
+        icon: mdi:kettle-steam
+        color: deep-orange
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.tami4_primo_boil
+        hold_action:
+          action: more-info
+  - type: grid
+    cards:
+      - type: heading
+        heading: Prepare a drink
+        icon: mdi:cup-water
+      - type: shortcut
+        label: Large bottle
+        description: 1 L · 15°C
+        icon: mdi:bottle-soda-classic-outline
+        color: blue
+        grid_options:
+          columns: 6
+        tap_action:
+          action: perform-action
+          perform_action: tami4_primo.prepare_drink
+          data:
+            device_id: YOUR_DEVICE_ID
+            amount: 1000
+            temperature: 15
+      - type: shortcut
+        label: Small bottle
+        description: 500 mL · 15°C
+        icon: mdi:bottle-tonic-outline
+        color: light-blue
+        grid_options:
+          columns: 6
+        tap_action:
+          action: perform-action
+          perform_action: tami4_primo.prepare_drink
+          data:
+            device_id: YOUR_DEVICE_ID
+            amount: 500
+            temperature: 15
+      - type: shortcut
+        label: Glass of water
+        description: 250 mL · 20°C
+        icon: mdi:cup-water
+        color: cyan
+        grid_options:
+          columns: 6
+        tap_action:
+          action: perform-action
+          perform_action: tami4_primo.prepare_drink
+          data:
+            device_id: YOUR_DEVICE_ID
+            amount: 250
+            temperature: 20
+      - type: shortcut
+        label: Cup of tea
+        description: 250 mL · 90°C
+        icon: mdi:tea
+        color: deep-orange
+        grid_options:
+          columns: 6
+        tap_action:
+          action: perform-action
+          perform_action: tami4_primo.prepare_drink
+          data:
+            device_id: YOUR_DEVICE_ID
+            amount: 250
+            temperature: 90
+```
+
+The shortcut card needs Home Assistant 2026.5 or later.
+
 ## Known limitations
 
 - No daily drinking goal and no wake-up boil. The bar did not reliably keep these settings when
@@ -49,7 +184,11 @@ Details are in [docs/PROTOCOL.md](docs/PROTOCOL.md#writes-that-the-bar-does-not-
 
 ## Install
 
-1. Copy `custom_components/tami4_primo` to `/config/custom_components/`.
+1. Install the integration in one of these ways:
+   - In Home Assistant 2026.11 or later, go to **Settings** > **Marketplace**, select
+     **Add from link**, and enter `https://github.com/OrBin/ha-tami4-primo`. The Marketplace
+     needs a connected GitHub account for a link.
+   - Copy `custom_components/tami4_primo` to `/config/custom_components/`.
 2. Restart Home Assistant.
 3. Home Assistant discovers the bar. If it does not, add the integration "Tami4 Primo Connect".
 4. Start pairing on the bar: OK > Settings > Bluetooth connection settings > Bluetooth pairing > OK.
