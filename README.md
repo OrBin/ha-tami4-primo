@@ -188,6 +188,11 @@ Details are in [docs/PROTOCOL.md](docs/PROTOCOL.md#writes-that-the-bar-does-not-
    - In Home Assistant 2026.11 or later, go to **Settings** > **Marketplace**, select
      **Add from link**, and enter `https://github.com/OrBin/ha-tami4-primo`. The Marketplace
      needs a connected GitHub account for a link.
+   - In [HACS](https://hacs.xyz), select the three dots > **Custom repositories**. Enter
+     `https://github.com/OrBin/ha-tami4-primo`, select the type **Integration**, and select
+     **Add**. Then find "Tami4 Primo Connect" in HACS and select **Download**. Or open the
+     repository in HACS with this link:
+     [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=OrBin&repository=ha-tami4-primo&category=integration)
    - Copy `custom_components/tami4_primo` to `/config/custom_components/`.
 2. Restart Home Assistant.
 3. Home Assistant discovers the bar. If it does not, add the integration "Tami4 Primo Connect".
