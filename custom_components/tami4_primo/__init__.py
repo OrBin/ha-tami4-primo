@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID, CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
@@ -79,9 +79,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 def _coordinator_for_device(hass: HomeAssistant, device_id: str) -> PrimoCoordinator:
     device = dr.async_get(hass).async_get(device_id)
     if device is not None:
-        for entry_id in device.config_entries:
-            entry = hass.config_entries.async_get_entry(entry_id)
-            if entry and entry.domain == DOMAIN and entry.state is ConfigEntryState.LOADED:
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            if (dr.CONNECTION_BLUETOOTH, entry.runtime_data.address) in device.connections:
                 return entry.runtime_data
     raise ServiceValidationError(f"{device_id} is not a loaded Tami4 Primo water bar")
 

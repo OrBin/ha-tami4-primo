@@ -32,7 +32,7 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 | 0004 | write | Config parameter id, 1 byte. Selects what 0005 reads or writes |
 | 0005 | read, write | Config value, 4 bytes, little-endian |
 | 0006 | read | Temperatures, byte 0 and byte 1 in °C (see below) |
-| 0007 | read | Water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal. It rises during a pour (a 1 L drink read 166, 333, then 1100) |
+| 0007 | read | Water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal. It rises during a pour (a 1 L drink read 166, 333, then 1100). It can also update minutes late: a cold pour at 20:54 on 2026-12-01 showed between 20:58 and 21:04. The amount is approximate: a 250 mL drink and a 270 mL cold pour added 434 mL |
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
 | 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
 | 000a | read | Error bitset, 4 bytes, big-endian. Lowest set bit n (from 0) = `ER<n+1>` |
