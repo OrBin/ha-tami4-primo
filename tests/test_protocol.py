@@ -110,16 +110,8 @@ async def test_boil_and_disconnect_writes():
 
 async def test_read_state_reads_every_setting():
     state = await protocol.read_state(FakeBar())
-    assert state.config == LIVE_CONFIG
+    assert state.config == {cid: LIVE_CONFIG[cid] for cid in protocol.POLLED_CONFIG}
     assert state.mix_status == protocol.MixStatus.NONE
-
-
-def test_alarm_bytes_match_the_app():
-    # The app writes minute, hour, on, 0.
-    alarm = protocol.Alarm(hour=7, minute=30, enabled=True)
-    assert alarm.to_config().to_bytes(4, "little") == bytes([30, 7, 1, 0])
-    assert protocol.Alarm.from_config(alarm.to_config()) == alarm
-    assert protocol.Alarm.from_config(0) == protocol.Alarm(hour=0, minute=0, enabled=False)
 
 
 async def test_machine_time_write():

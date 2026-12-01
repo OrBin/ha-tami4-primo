@@ -43,9 +43,6 @@
       }
     },
     "number": {
-      "daily_goal": {
-        "name": "Daily drinking goal"
-      },
       "heating_timeout": {
         "name": "Heating timeout"
       },
@@ -78,9 +75,6 @@
       "daily_water_consumed": {
         "name": "Daily water consumed"
       },
-      "daily_goal_progress": {
-        "name": "Daily goal progress"
-      },
       "total_water_usage": {
         "name": "Total water usage"
       },
@@ -110,23 +104,6 @@
     "switch": {
       "child_lock": {
         "name": "Child lock"
-      },
-      "daily_goal_includes_hot": {
-        "name": "Count hot water in daily goal"
-      },
-      "wake_up_boil_1": {
-        "name": "Wake-up boil 1"
-      },
-      "wake_up_boil_2": {
-        "name": "Wake-up boil 2"
-      }
-    },
-    "time": {
-      "wake_up_boil_1_time": {
-        "name": "Wake-up boil 1 time"
-      },
-      "wake_up_boil_2_time": {
-        "name": "Wake-up boil 2 time"
       }
     }
   },

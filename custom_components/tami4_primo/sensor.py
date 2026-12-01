@@ -10,7 +10,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    PERCENTAGE,
     EntityCategory,
     UnitOfTemperature,
     UnitOfTime,
@@ -43,12 +42,6 @@ def _days_left(state: PrimoState, config_id: ConfigId, lifetime: int) -> int | N
     return None if used is None else lifetime - used
 
 
-def _daily_goal_percent(state: PrimoState) -> float | None:
-    # The target is stored in tenths of a liter: percent = ml / (raw * 100) * 100.
-    target = state.config.get(ConfigId.DAILY_TARGET)
-    return round(state.water_consumed / target, 1) if target else None
-
-
 SENSORS = (
     PrimoSensorDescription(
         key="cold_temperature",
@@ -73,13 +66,6 @@ SENSORS = (
         state_class=SensorStateClass.TOTAL_INCREASING,
         native_unit_of_measurement=UnitOfVolume.MILLILITERS,
         value_fn=lambda s: s.water_consumed,
-    ),
-    PrimoSensorDescription(
-        key="daily_goal_progress",
-        translation_key="daily_goal_progress",
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=PERCENTAGE,
-        value_fn=_daily_goal_percent,
     ),
     # A 1 L pour on 2026-12-01 moved it from 5180 to 5181.
     PrimoSensorDescription(

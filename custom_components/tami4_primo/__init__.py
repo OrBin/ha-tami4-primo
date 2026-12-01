@@ -22,7 +22,6 @@ PLATFORMS = [
     Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
-    Platform.TIME,
 ]
 
 # Entities that earlier versions created and later versions replaced.
@@ -35,6 +34,13 @@ RETIRED_ENTITIES = (
     (Platform.SENSOR, "filter_replacement_in"),
     (Platform.SENSOR, "uv_lamp_replacement_in"),
     (Platform.NUMBER, "heating_off_after"),
+    (Platform.NUMBER, "daily_goal"),
+    (Platform.SENSOR, "daily_goal_progress"),
+    (Platform.SWITCH, "daily_goal_includes_hot"),
+    (Platform.SWITCH, "wake_up_boil_1"),
+    (Platform.SWITCH, "wake_up_boil_2"),
+    (Platform.TIME, "wake_up_boil_1_time"),
+    (Platform.TIME, "wake_up_boil_2_time"),
 )
 
 SERVICE_PREPARE_DRINK = "prepare_drink"

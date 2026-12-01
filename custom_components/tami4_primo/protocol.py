@@ -62,10 +62,21 @@ class MixStatus(IntEnum):
 OP_TIMEOUT_SECONDS = 10
 
 # Every config value the bar returns. 14 (clock format) and 15 (machine time) read as 0.
+# Not polled: the daily goal (17, 18) and the wake-up boils (9, 10). The bar did not reliably keep
+# their writes, so the integration has no entities for them.
 POLLED_CONFIG = tuple(
     cid
     for cid in ConfigId
-    if cid not in (ConfigId.CLOCK_DEFINITION, ConfigId.MACHINE_TIME, ConfigId.DISCONNECT_EVENT)
+    if cid
+    not in (
+        ConfigId.CLOCK_DEFINITION,
+        ConfigId.MACHINE_TIME,
+        ConfigId.FIRST_ALARM,
+        ConfigId.SECOND_ALARM,
+        ConfigId.DAILY_TARGET,
+        ConfigId.DAILY_TARGET_INCLUDES_HOT,
+        ConfigId.DISCONNECT_EVENT,
+    )
 )
 
 # The bar menu counts down from these. Live 175 and 629 showed "5 days" and "-269 days".
@@ -107,24 +118,6 @@ def parse_temperatures(data: bytes) -> tuple[int, int]:
     if len(data) < 2:
         raise ValueError(f"temperature payload too short: {data.hex()}")
     return data[0], data[1]
-
-
-@dataclass(frozen=True)
-class Alarm:
-    """A wake-up boil time. Config bytes: minute, hour, on, 0."""
-
-    hour: int
-    minute: int
-    enabled: bool
-
-    @classmethod
-    def from_config(cls, value: int) -> Alarm:
-        return cls(
-            hour=(value >> 8) & 0xFF, minute=value & 0xFF, enabled=bool((value >> 16) & 0xFF)
-        )
-
-    def to_config(self) -> int:
-        return self.minute | self.hour << 8 | int(self.enabled) << 16
 
 
 def machine_time_config(hour: int, minute: int) -> int:

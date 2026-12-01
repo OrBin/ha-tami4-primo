@@ -71,7 +71,7 @@ Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 | 6 | Mix cup size | 140 | same as 4 |
 | 7 | Child lock | 0 | 1 = on |
 | 8 | Energy saving | 30 | Minutes without use before the bar stops heating. 30-240, 0 = off. The bar menu calls it "heating off after" |
-| 9 | First alarm | 0 | Wake-up boil. Bytes: minute, hour, on, 0 |
+| 9 | First alarm | 0 | Wake-up boil. Bytes: minute, hour, on, 0. Writes are not reliable, see [Writes that the bar does not keep](#writes-that-the-bar-does-not-keep). The integration does not use it |
 | 10 | Second alarm | 0 | same as 9 |
 | 11 | UV time | 629 | Days since the UV-C lamp change. The bar menu shows 360 minus this ("-269 days"). Reset on the bar only |
 | 12 | Filter time | 175 | Days since the filter change. The bar menu shows 180 minus this ("5 days"). Reset on the bar only. The home screen already shows "replace filter" at 5 days left |
@@ -79,8 +79,33 @@ Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 | 14 | Clock definition | 0 | 0 = 12 h, 1 = 24 h. The app never writes it |
 | 15 | Machine time | 0 | Write only, bytes: minute, hour, 0, 0. The app writes it on every dashboard refresh. Verified 2026-12-01: the bar showed the right time after one write. The weekday is set on the bar only |
 | 16 | Boiling temperature | 100 | °C. The app never writes it |
-| 17 | Daily target | 100 | Tenths of a liter (100 = 10 L). App range 0.5-10 L |
-| 18 | Daily target includes hot | 0 | 1 = hot water counts toward the daily target |
+| 17 | Daily target | 100 | Tenths of a liter (100 = 10 L). App range 0.5-10 L. Writes are not reliable, see below. The integration does not use it |
+| 18 | Daily target includes hot | 0 | 1 = hot water counts toward the daily target. Not tested: if it also changes 0007, and if the bar keeps writes. The integration does not use it |
 | 19 | Disconnect event | write only | The app writes 1 before it disconnects |
 
 The manual says to change the filter every 6 months or 2,000 L, and the UV-C lamp every 12 months.
+
+## Writes that the bar does not keep
+
+A read of 0005 right after a write, in the same connection, returns the written value even when
+the bar does not keep it. To check a write, read the value again at least 10 seconds later.
+
+Live tests on 2026-12-01. Each write ran in its own connection, and a read 10 seconds or more
+later checked it:
+
+| Id | Writes | Kept |
+|----|--------|------|
+| 8 | 5 writes, some alone and some 1-2 s after another write | 5 of 5 |
+| 9 | 4 writes alone (on, off twice, a time change) | 0 of 4. The bar kept the old value |
+| 9 | 3 writes about 1-2 s after another write to 9 | 3 of 3 |
+| 17 | 2 writes alone (95 and 90) | 0 of 2. A write after another write was not tried |
+
+One result does not fit: at night, 06:30 on → 06:30 off kept the "off", but the time then read
+00:00.
+
+The cause is unknown. The app sends the same bytes (0004 id, then 0005 value). The only
+difference that we found: the app keeps one long connection, and the integration connects for
+each operation. We did not test if that is the cause. Ids 1-7 and 18 were not tested.
+
+Because of these results, version 0.2.4 removed the daily goal and version 0.2.5 removed the
+wake-up boils. The integration does not read 9, 10, 17 and 18.

@@ -44,17 +44,6 @@ def _cup_size(key: str, config_id: ConfigId) -> PrimoNumberDescription:
 
 NUMBERS = (
     PrimoNumberDescription(
-        key="daily_goal",
-        translation_key="daily_goal",
-        config_id=ConfigId.DAILY_TARGET,
-        native_min_value=0.5,
-        native_max_value=10,
-        native_step=0.5,
-        native_unit_of_measurement=UnitOfVolume.LITERS,
-        to_value=lambda raw: raw / 10,
-        to_raw=lambda value: round(value * 10),
-    ),
-    PrimoNumberDescription(
         key="heating_timeout",
         translation_key="heating_timeout",
         config_id=ConfigId.ENERGY_SAVING,

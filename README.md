@@ -16,12 +16,12 @@ polling outside the pairing window, and the Boil button are verified against a l
 - Cold and hot water temperature
 - Boiling (binary sensor) and a Boil button
 - Problem (binary sensor) and error code (`ER<n>`)
-- Daily water consumed (mL) and daily goal progress (%)
+- Daily water consumed (mL)
 - Filter and UV lamp life left, in days (negative when overdue). Reset the counters on the bar
 - Drink status: idle, preparing, ready, error
 - Total water usage (L, all the water the bar produced)
-- Settings: daily goal, heating timeout (minutes without use before the bar stops heating), child lock, set temperatures and cup sizes of the
-  buttons, two wake-up boil times
+- Settings: heating timeout (minutes without use before the bar stops heating), child lock, set
+  temperatures and cup sizes of the buttons
 
 The integration sets the bar clock (hour and minute) on every poll, as the app does.
 
@@ -32,6 +32,19 @@ The integration sets the bar clock (hour and minute) on every poll, as the app d
 the water first when needed. When the drink is ready, the bar beeps twice and its mix button
 flashes for 30 seconds.
 Press the button to pour. To keep favorite drinks, make one script per drink.
+
+## Known limitations
+
+- No daily drinking goal and no wake-up boil. The bar did not reliably keep these settings when
+  Home Assistant wrote them. Version 0.2.4 removed the goal, and version 0.2.5 removed the wake-up
+  boils.
+  - For a goal, make a helper in Home Assistant and compare it with "Daily water consumed".
+  - For a wake-up boil, press the Boil button from an automation.
+- After a settings change, Home Assistant shows the new value even when the bar did not keep it.
+  The next poll shows the real value. Of the remaining settings, only the heating timeout was
+  tested. The bar kept every write to it.
+
+Details are in [docs/PROTOCOL.md](docs/PROTOCOL.md#writes-that-the-bar-does-not-keep).
 
 ## Install
 
