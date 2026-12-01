@@ -16,7 +16,8 @@ polling outside the pairing window, and the Boil button are verified against a l
 - Cold and hot water temperature
 - Boiling (binary sensor) and a Boil button
 - Problem (binary sensor) and error code (`ER<n>`)
-- Daily water consumed (mL)
+- Daily cold water consumed (mL). The bar counts only cold water, also the cold part of a drink.
+  It can update a few minutes after a pour
 - Filter and UV lamp life left, in days (negative when overdue). Reset the counters on the bar
 - Drink status: idle, preparing, ready, error
 - Total water usage (L, all the water the bar produced)
@@ -38,7 +39,7 @@ Press the button to pour. To keep favorite drinks, make one script per drink.
 - No daily drinking goal and no wake-up boil. The bar did not reliably keep these settings when
   Home Assistant wrote them. Version 0.2.4 removed the goal, and version 0.2.5 removed the wake-up
   boils.
-  - For a goal, make a helper in Home Assistant and compare it with "Daily water consumed".
+  - For a goal, make a helper in Home Assistant and compare it with "Daily cold water consumed".
   - For a wake-up boil, press the Boil button from an automation.
 - After a settings change, Home Assistant shows the new value even when the bar did not keep it.
   The next poll shows the real value. Of the remaining settings, only the heating timeout was

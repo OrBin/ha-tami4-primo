@@ -73,7 +73,7 @@
         "name": "Hot water temperature"
       },
       "daily_water_consumed": {
-        "name": "Daily water consumed"
+        "name": "Daily cold water consumed"
       },
       "total_water_usage": {
         "name": "Total water usage"

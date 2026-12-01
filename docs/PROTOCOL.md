@@ -32,7 +32,7 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 | 0004 | write | Config parameter id, 1 byte. Selects what 0005 reads or writes |
 | 0005 | read, write | Config value, 4 bytes, little-endian |
 | 0006 | read | Temperatures, byte 0 and byte 1 in °C (see below) |
-| 0007 | read | Water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal. It rises during a pour (a 1 L drink read 166, 333, then 1100). It can also update minutes late: a cold pour at 20:54 on 2026-12-01 showed between 20:58 and 21:04. The amount is approximate: a 250 mL drink and a 270 mL cold pour added 434 mL |
+| 0007 | read | Cold water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal. It counts only cold water: for three drinks, it rose by the cold part of the drink (from the drink, hot and cold temperatures) within 12 mL. Two pours from the hot button did not change it, also with 18 = 1. It rises during a pour (a 1 L drink read 166, 333, then 1100). It can also update minutes late: a cold pour at 20:54 on 2026-12-01 showed between 20:58 and 21:04. The amount is approximate: a 250 mL drink and a 270 mL cold pour added 434 mL |
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
 | 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
 | 000a | read | Error bitset, 4 bytes, big-endian. Lowest set bit n (from 0) = `ER<n+1>` |
@@ -80,7 +80,7 @@ Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 | 15 | Machine time | 0 | Write only, bytes: minute, hour, 0, 0. The app writes it on every dashboard refresh. Verified 2026-12-01: the bar showed the right time after one write. The weekday is set on the bar only |
 | 16 | Boiling temperature | 100 | °C. The app never writes it |
 | 17 | Daily target | 100 | Tenths of a liter (100 = 10 L). App range 0.5-10 L. Writes are not reliable, see below. The integration does not use it |
-| 18 | Daily target includes hot | 0 | 1 = hot water counts toward the daily target. Not tested: if it also changes 0007, and if the bar keeps writes. The integration does not use it |
+| 18 | Daily target includes hot | 0 | 1 = hot water counts toward the daily target. With 1, hot water still did not change 0007, so it probably affects only the app. Writes are not reliable, see below. The integration does not use it |
 | 19 | Disconnect event | write only | The app writes 1 before it disconnects |
 
 The manual says to change the filter every 6 months or 2,000 L, and the UV-C lamp every 12 months.
@@ -99,13 +99,15 @@ later checked it:
 | 9 | 4 writes alone (on, off twice, a time change) | 0 of 4. The bar kept the old value |
 | 9 | 3 writes about 1-2 s after another write to 9 | 3 of 3 |
 | 17 | 2 writes alone (95 and 90) | 0 of 2. A write after another write was not tried |
+| 18 | 1 write alone (0 → 1) | 0 of 1 |
+| 18 | 2 writes about 1 s after another write to 18 (0 → 1, then 1 → 0) | 2 of 2 |
 
 One result does not fit: at night, 06:30 on → 06:30 off kept the "off", but the time then read
 00:00.
 
 The cause is unknown. The app sends the same bytes (0004 id, then 0005 value). The only
 difference that we found: the app keeps one long connection, and the integration connects for
-each operation. We did not test if that is the cause. Ids 1-7 and 18 were not tested.
+each operation. We did not test if that is the cause. Ids 1-7 were not tested.
 
 Because of these results, version 0.2.4 removed the daily goal and version 0.2.5 removed the
 wake-up boils. The integration does not read 9, 10, 17 and 18.
