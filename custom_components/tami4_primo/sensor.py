@@ -67,7 +67,7 @@ SENSORS = (
         native_unit_of_measurement=UnitOfVolume.MILLILITERS,
         value_fn=lambda s: s.water_consumed,
     ),
-    # A 1 L pour on 2026-12-01 moved it from 5180 to 5181.
+    # A 1 L pour moved it by 1.
     PrimoSensorDescription(
         key="total_water_usage",
         translation_key="total_water_usage",

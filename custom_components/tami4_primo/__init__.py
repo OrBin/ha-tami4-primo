@@ -9,11 +9,11 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from . import protocol
-from .const import DOMAIN
+from .bluez_agent import remove_bond
+from .const import CONF_POLL_INTERVAL, DEFAULT_POLL_MINUTES, DOMAIN
 from .coordinator import PrimoCoordinator
 
 PLATFORMS = [
@@ -23,25 +23,6 @@ PLATFORMS = [
     Platform.SENSOR,
     Platform.SWITCH,
 ]
-
-# Entities that earlier versions created and later versions replaced.
-RETIRED_ENTITIES = (
-    (Platform.SENSOR, "water_consumed"),
-    (Platform.SENSOR, "filter_time"),
-    (Platform.SENSOR, "uv_time"),
-    (Platform.SENSOR, "energy_saving"),
-    (Platform.BINARY_SENSOR, "child_lock"),
-    (Platform.SENSOR, "filter_replacement_in"),
-    (Platform.SENSOR, "uv_lamp_replacement_in"),
-    (Platform.NUMBER, "heating_off_after"),
-    (Platform.NUMBER, "daily_goal"),
-    (Platform.SENSOR, "daily_goal_progress"),
-    (Platform.SWITCH, "daily_goal_includes_hot"),
-    (Platform.SWITCH, "wake_up_boil_1"),
-    (Platform.SWITCH, "wake_up_boil_2"),
-    (Platform.TIME, "wake_up_boil_1_time"),
-    (Platform.TIME, "wake_up_boil_2_time"),
-)
 
 SERVICE_PREPARE_DRINK = "prepare_drink"
 ATTR_AMOUNT = "amount"
@@ -86,22 +67,26 @@ def _coordinator_for_device(hass: HomeAssistant, device_id: str) -> PrimoCoordin
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PrimoConfigEntry) -> bool:
-    _remove_retired_entities(hass, entry.data[CONF_ADDRESS])
     coordinator = PrimoCoordinator(hass, entry)
     # Not async_config_entry_first_refresh: a bar out of range must not block setup.
     await coordinator.async_refresh()
     entry.runtime_data = coordinator
+    # No reload on an options change: a reload cancels a drink in progress.
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-def _remove_retired_entities(hass: HomeAssistant, address: str) -> None:
-    registry = er.async_get(hass)
-    for platform, key in RETIRED_ENTITIES:
-        entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{address}_{key}")
-        if entity_id is not None:
-            registry.async_remove(entity_id)
+async def _async_options_updated(hass: HomeAssistant, entry: PrimoConfigEntry) -> None:
+    entry.runtime_data.set_poll_interval(
+        entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_MINUTES)
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: PrimoConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: PrimoConfigEntry) -> None:
+    """Remove the stored key from the adapter. The bar keeps its side of the bond."""
+    await remove_bond(entry.data[CONF_ADDRESS])

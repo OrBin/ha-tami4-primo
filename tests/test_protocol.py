@@ -8,7 +8,7 @@ sys.path.insert(
 )
 import protocol
 
-# Values read from a live bar on 2026-11-30.
+# Wire formats from a live bar. The counter values are examples.
 LIVE = {
     protocol.CHAR_FIRMWARE: bytes.fromhex("56332e302e3132204665622030362032303139"),
     protocol.CHAR_CONNECTIVITY_FIRMWARE: bytes([0, 10, 2, 1]),
@@ -30,9 +30,9 @@ LIVE_CONFIG = {
     C.ENERGY_SAVING: 30,
     C.FIRST_ALARM: 0,
     C.SECOND_ALARM: 0,
-    C.UV_TIME: 629,
-    C.FILTER_TIME: 175,
-    C.GLOBAL_WATER_USAGE: 5180,
+    C.UV_TIME: 300,
+    C.FILTER_TIME: 90,
+    C.GLOBAL_WATER_USAGE: 1200,
     C.BOILING_TEMPERATURE: 100,
     C.DAILY_TARGET: 100,
     C.DAILY_TARGET_INCLUDES_HOT: 0,
@@ -69,7 +69,7 @@ def test_temperatures_too_short():
 
 @pytest.mark.parametrize(
     ("raw", "code"),
-    [("00000000", None), ("00000001", 1), ("00000004", 3), ("00000100", 9), ("00000006", 2)],
+    [("00000000", None), ("01000000", 1), ("04000000", 3), ("00010000", 9), ("06000000", 2)],
 )
 def test_error_code(raw, code):
     assert protocol.parse_error(bytes.fromhex(raw)) == code
@@ -84,9 +84,9 @@ async def test_read_state_live_values():
     assert (state.cold_temperature, state.hot_temperature) == (11, 51)
     assert state.error_code is None
     assert not state.boiling
-    assert state.config[protocol.ConfigId.FILTER_TIME] == 175
-    assert state.config[protocol.ConfigId.UV_TIME] == 629
-    assert state.config[protocol.ConfigId.GLOBAL_WATER_USAGE] == 5180
+    assert state.config[protocol.ConfigId.FILTER_TIME] == 90
+    assert state.config[protocol.ConfigId.UV_TIME] == 300
+    assert state.config[protocol.ConfigId.GLOBAL_WATER_USAGE] == 1200
 
 
 async def test_read_config_little_endian():
@@ -135,7 +135,10 @@ def test_mix_rejects_out_of_range(ml, celsius):
         protocol.mix_payload(ml, celsius)
 
 
-async def test_write_config_round_trip():
+async def test_write_config():
     bar = FakeBar()
     await protocol.write_config(bar, C.CHILD_LOCK, 1)
-    assert await protocol.read_config(bar, C.CHILD_LOCK) == 1
+    assert bar.writes == [
+        (protocol.CHAR_CONFIG_ID, bytes([7])),
+        (protocol.CHAR_CONFIG_VALUE, bytes([1, 0, 0, 0])),
+    ]

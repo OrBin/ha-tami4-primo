@@ -10,11 +10,11 @@
       },
       "pair": {
         "title": "Pair with the water bar",
-        "description": "On the bar, press OK and go to Settings > Bluetooth connection settings > Bluetooth pairing, then press OK. When the bar shows that pairing started, press Submit. Home Assistant tries to connect to {address} for 2 minutes."
+        "description": "On the bar, press OK and go to Settings (הגדרות) > Bluetooth connection settings (הגדרות חיבור Bluetooth) > Bluetooth pairing (צימוד Bluetooth), then press OK. When the bar shows that pairing started, press Submit. Home Assistant removes any old pairing with {address} and tries to connect for 2 minutes."
       },
       "pair_failed": {
         "title": "Pairing failed",
-        "description": "Home Assistant could not connect to {address}. Start pairing on the bar again (OK > Settings > Bluetooth connection settings > Bluetooth pairing), then press Submit."
+        "description": "Home Assistant could not connect to {address}. Start pairing on the bar again (OK > Settings (הגדרות) > Bluetooth connection settings (הגדרות חיבור Bluetooth) > Bluetooth pairing (צימוד Bluetooth)), then press Submit."
       }
     },
     "error": {
@@ -22,10 +22,24 @@
     },
     "abort": {
       "already_configured": "This water bar is already configured.",
+      "reconfigure_successful": "Paired with the water bar again.",
       "no_devices_found": "No Tami4 Primo Connect found over Bluetooth."
     },
     "progress": {
       "connecting": "Connecting to {address}. This can take up to 2 minutes. Keep the bar in pairing mode."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Water bar options",
+        "data": {
+          "poll_interval": "Poll interval"
+        },
+        "data_description": {
+          "poll_interval": "Minutes between reads of the bar, 1 to 60. While the bar boils or prepares a drink, Home Assistant reads it every 30 seconds. Shorter intervals keep the bar connected more often, and other devices cannot connect in that time."
+        }
+      }
     }
   },
   "entity": {
@@ -53,7 +67,7 @@
         "name": "Lukewarm water set temperature"
       },
       "hot_temperature_level": {
-        "name": "Hot water level"
+        "name": "Hot water heat setting"
       },
       "cold_cup_size": {
         "name": "Cold water cup size"

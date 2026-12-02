@@ -1,10 +1,22 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_CONNECTIVITY_FIRMWARE, CONF_FIRMWARE
 from .coordinator import PrimoCoordinator
+
+
+def _firmware(data: Mapping[str, Any]) -> str | None:
+    """Device info has one firmware field, so it shows both firmware versions."""
+    main = data.get(CONF_FIRMWARE)
+    connectivity = data.get(CONF_CONNECTIVITY_FIRMWARE)
+    if main and connectivity:
+        return f"{main}, connectivity {connectivity}"
+    return main
 
 
 class PrimoEntity(CoordinatorEntity[PrimoCoordinator]):
@@ -19,6 +31,5 @@ class PrimoEntity(CoordinatorEntity[PrimoCoordinator]):
             name="Tami4 Primo",
             manufacturer="Strauss Water",
             model="Tami4 Primo Connect",
-            sw_version=data.get(CONF_FIRMWARE),
-            hw_version=data.get(CONF_CONNECTIVITY_FIRMWARE),
+            sw_version=_firmware(data),
         )

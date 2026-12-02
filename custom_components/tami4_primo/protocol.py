@@ -1,6 +1,5 @@
 """Tami4 Primo Connect BLE protocol. Pure Python, no Home Assistant imports.
 
-Decoded from the official Primo-Connect Android app and checked against a live bar.
 See docs/PROTOCOL.md.
 """
 
@@ -79,7 +78,7 @@ POLLED_CONFIG = tuple(
     )
 )
 
-# The bar menu counts down from these. Live 175 and 629 showed "5 days" and "-269 days".
+# The bar menu counts down from these. Checked against the menu of a live bar.
 FILTER_LIFETIME_DAYS = 180
 UV_LAMP_LIFETIME_DAYS = 360
 
@@ -137,13 +136,15 @@ def mix_payload(quantity_ml: int, temperature_celsius: int) -> bytes:
 
 
 def parse_le(data: bytes) -> int:
-    """Config values and counters are little-endian, although the app parses them big-endian."""
     return int.from_bytes(data, "little")
 
 
 def parse_error(data: bytes) -> int | None:
-    """Return the "ER<n>" number the bar shows, or None when there is no error."""
-    bits = int.from_bytes(data, "big")
+    """Return the "ER<n>" number the bar shows, or None when there is no error.
+
+    Little-endian like every other value. No live error confirmed it yet.
+    """
+    bits = parse_le(data)
     if not bits:
         return None
     return (bits & -bits).bit_length()
