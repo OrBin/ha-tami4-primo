@@ -175,12 +175,13 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         fast = state.boiling or state.mix_status in ACTIVE_MIX
         self.update_interval = BOILING_UPDATE_INTERVAL if fast else self.poll_interval
 
-    def set_poll_interval(self, minutes: int) -> None:
+    async def async_set_poll_interval(self, minutes: int) -> None:
         self.poll_interval = timedelta(minutes=minutes)
         if self.data is not None:
             self._set_interval_for(self.data)
-        # Replace the poll that is already scheduled with the old interval.
-        self._schedule_refresh()
+        # The update_interval setter does not move the poll that is already scheduled.
+        # A refresh schedules the next poll with the new interval.
+        await self.async_request_refresh()
 
     async def _sync_clock_and_read(
         self, client: BleakClientWithServiceCache
