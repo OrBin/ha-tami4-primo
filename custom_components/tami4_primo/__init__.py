@@ -78,7 +78,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PrimoConfigEntry) -> boo
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: PrimoConfigEntry) -> None:
-    entry.runtime_data.set_poll_interval(
+    await entry.runtime_data.async_set_poll_interval(
         entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_MINUTES)
     )
 
