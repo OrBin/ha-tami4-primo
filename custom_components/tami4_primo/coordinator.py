@@ -59,6 +59,10 @@ class DeviceNotFound(BleakError):
     """Home Assistant has no connectable advertisement for the bar."""
 
 
+class PairingInProgress(HomeAssistantError):
+    """A reconfigure flow is pairing with the bar."""
+
+
 def async_device_lock(hass: HomeAssistant, address: str) -> asyncio.Lock:
     """One lock per bar, shared by setup flows and the coordinator.
 
@@ -137,7 +141,15 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         self.paused = False
 
     async def _session[T](self, action: Callable[[BleakClientWithServiceCache], Awaitable[T]]) -> T:
-        return await async_run_session(self.hass, self.address, action)
+        async with async_device_lock(self.hass, self.address):
+            # Check under the lock: the pairing flow releases it between attempts.
+            if self.paused:
+                raise PairingInProgress(
+                    "The water bar is pairing with Home Assistant. Try again after the pairing"
+                )
+            return await _async_run_session_locked(
+                self.hass, self.address, action, max_attempts=3, use_services_cache=True
+            )
 
     @property
     def drink_running(self) -> bool:
@@ -158,6 +170,10 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
             raise UpdateFailed(f"Pairing with Tami4 Primo {self.address}")
         try:
             state = await self._session(self._sync_clock_and_read)
+        except PairingInProgress as err:
+            if self.data is not None:
+                return self.data
+            raise UpdateFailed(str(err)) from err
         except CONNECTION_ERRORS as err:
             # The bar can come back from a power cut with a reset clock.
             self._clock_synced_at = None
@@ -284,6 +300,8 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
 
         try:
             await self._session(action)
+        except PairingInProgress as err:
+            started.set_exception(err)
         except CONNECTION_ERRORS as err:
             if started.done():
                 _LOGGER.warning("Lost the water bar while preparing the drink: %s", err)
