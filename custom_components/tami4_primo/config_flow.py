@@ -11,19 +11,40 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_discovered_service_info,
 )
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+)
 
 from . import protocol
-from .bluez_agent import confirm_pairing_with
+from .bluez_agent import confirm_pairing_with, remove_bond
 from .const import (
     CONF_CONNECTIVITY_FIRMWARE,
     CONF_FIRMWARE,
+    CONF_POLL_INTERVAL,
+    DEFAULT_POLL_MINUTES,
     DOMAIN,
+    MAX_POLL_MINUTES,
+    MIN_POLL_MINUTES,
     PAIRING_WINDOW_SECONDS,
 )
-from .coordinator import CONNECTION_ERRORS, async_run_session
+from .coordinator import (
+    CONNECTION_ERRORS,
+    PrimoCoordinator,
+    async_device_lock,
+    async_run_session,
+)
 
 ATTEMPT_TIMEOUT_SECONDS = 45
 RETRY_DELAY_SECONDS = 5
@@ -72,6 +93,11 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
         self._connect_task: asyncio.Task[tuple[str, str] | None] | None = None
         self._firmware: tuple[str, str] | None = None
 
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> PrimoOptionsFlow:
+        return PrimoOptionsFlow()
+
     @callback
     def async_remove(self) -> None:
         if self._connect_task is not None:
@@ -85,6 +111,60 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
         self._address = discovery_info.address
         self.context["title_placeholders"] = {"name": discovery_info.name}
         return await self.async_step_pair()
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        coordinator = self._loaded_coordinator()
+        if coordinator is not None and coordinator.drink_running:
+            return self.async_abort(reason="drink_running")
+        self._address = self._get_reconfigure_entry().data[CONF_ADDRESS]
+        return self.async_show_menu(
+            step_id="reconfigure", menu_options=["check_connection", "pair_again"]
+        )
+
+    async def async_step_check_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read the firmware with the current bond. Changes nothing on the adapter."""
+        assert self._address is not None
+        try:
+            async with asyncio.timeout(ATTEMPT_TIMEOUT_SECONDS):
+                main, connectivity = await async_run_session(
+                    self.hass, self._address, protocol.read_firmware
+                )
+        except CONNECTION_ERRORS as err:
+            _LOGGER.debug("Connection check with %s failed: %s", self._address, err)
+            return self.async_abort(
+                reason="check_failed", description_placeholders={"address": self._address}
+            )
+        return self.async_update_reload_and_abort(
+            self._get_reconfigure_entry(),
+            data_updates={CONF_FIRMWARE: main, CONF_CONNECTIVITY_FIRMWARE: connectivity},
+            reason="check_ok",
+            reload_even_if_entry_is_unchanged=False,
+        )
+
+    async def async_step_pair_again(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pair again, for example after the bar forgot Home Assistant. Keeps the entities.
+
+        Pairing removes the current bond first, so the form warns before it starts.
+        """
+        if user_input is None:
+            return self.async_show_form(
+                step_id="pair_again", description_placeholders={"address": self._address}
+            )
+        return await self.async_step_pair(user_input)
+
+    def _loaded_coordinator(self) -> PrimoCoordinator | None:
+        if self.source != SOURCE_RECONFIGURE:
+            return None
+        entry = self._get_reconfigure_entry()
+        if entry.state is not ConfigEntryState.LOADED:
+            return None
+        return entry.runtime_data
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -152,6 +232,11 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         assert self._firmware is not None
         main, connectivity = self._firmware
+        if self.source == SOURCE_RECONFIGURE:
+            return self.async_update_reload_and_abort(
+                self._get_reconfigure_entry(),
+                data_updates={CONF_FIRMWARE: main, CONF_CONNECTIVITY_FIRMWARE: connectivity},
+            )
         return self.async_create_entry(
             title=self._name,
             data={
@@ -163,8 +248,17 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _async_connect_within_window(self) -> tuple[str, str] | None:
         assert self._address is not None
-        async with confirm_pairing_with(self._address):
-            return await self._async_retry_connect()
+        coordinator = self._loaded_coordinator()
+        if coordinator is not None:
+            coordinator.paused = True
+        try:
+            async with async_device_lock(self.hass, self._address):
+                await remove_bond(self._address)
+            async with confirm_pairing_with(self._address):
+                return await self._async_retry_connect()
+        finally:
+            if coordinator is not None:
+                coordinator.paused = False
 
     async def _async_retry_connect(self) -> tuple[str, str] | None:
         """Retry until the bar's pairing window lets us in."""
@@ -206,3 +300,28 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
             PAIRING_WINDOW_SECONDS,
         )
         return None
+
+
+class PrimoOptionsFlow(OptionsFlow):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(
+                data={CONF_POLL_INTERVAL: int(user_input[CONF_POLL_INTERVAL])}
+            )
+        current = self.config_entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_MINUTES)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_POLL_INTERVAL, default=current): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_POLL_MINUTES,
+                            max=MAX_POLL_MINUTES,
+                            step=1,
+                            unit_of_measurement="min",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    )
+                }
+            ),
+        )

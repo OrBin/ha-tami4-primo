@@ -1,9 +1,8 @@
 # Tami4 Primo Connect BLE protocol
 
-This document comes from the official Primo-Connect Android app
-(`com.strausswater.primoconnect`), decompiled with jadx. A live bar (FW `V3.0.12 Feb 06 2019`,
-connectivity FW `0.10.2.1`) confirmed it on 2026-11-30. Where the bar and the app disagree, this
-document follows the bar.
+This document describes the Bluetooth LE protocol of the Tami4 Primo Connect water bar. One live
+bar (FW `V3.0.12 Feb 06 2019`, connectivity FW `0.10.2.1`) confirmed it from 2026-11-30. Where
+the bar and the Primo-Connect app disagree, this document follows the bar.
 
 ## Connection and pairing
 
@@ -18,6 +17,9 @@ document follows the bar.
 - The bar does not start pairing by itself. Call Pair() explicitly right after connecting.
 - After bonding, the bar accepts the device outside the pairing window. The link is encrypted
   with the stored key.
+- If the bar loses the bond (for example after a reset), BlueZ still has the old key and reports
+  the device as paired. Bleak then skips Pair(). To pair again, remove the device from BlueZ
+  first. The integration does this before each pairing. We did not test this with a live bar.
 - The bar keeps up to 6 bonded devices. Only one device can be connected at a time.
 - Before it disconnects, the app writes the disconnect event (config 19 = 1).
 
@@ -27,15 +29,15 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 
 | XXXX | Access | Content |
 |------|--------|---------|
-| 0002 | read | Main FW version, ASCII, not reversed (the app reverses it) |
+| 0002 | read | Main FW version, ASCII |
 | 0003 | read | Connectivity FW, 4 bytes, `a.b.c.d` |
 | 0004 | write | Config parameter id, 1 byte. Selects what 0005 reads or writes |
 | 0005 | read, write | Config value, 4 bytes, little-endian |
 | 0006 | read | Temperatures, byte 0 and byte 1 in °C (see below) |
-| 0007 | read | Cold water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal. It counts only cold water: for three drinks, it rose by the cold part of the drink (from the drink, hot and cold temperatures) within 12 mL. Two pours from the hot button did not change it, also with 18 = 1. It rises during a pour (a 1 L drink read 166, 333, then 1100). It can also update minutes late: a cold pour at 20:54 on 2026-12-01 showed between 20:58 and 21:04. The amount is approximate: a 250 mL drink and a 270 mL cold pour added 434 mL |
+| 0007 | read | Cold water consumed today, mL, 2 bytes, little-endian. Feeds the app's daily goal. It counts only cold water: for three drinks, it rose by the cold part of the drink (from the drink, hot and cold temperatures) within 12 mL. Two pours from the hot button did not change it, also with 18 = 1. It rises during a pour (a 1 L drink read 166, 333, then 1100). It can also update minutes late: one cold pour showed 4 to 10 minutes later. The amount is approximate: a 250 mL drink and a 270 mL cold pour added 434 mL |
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
 | 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
-| 000a | read | Error bitset, 4 bytes, big-endian. Lowest set bit n (from 0) = `ER<n+1>` |
+| 000a | read | Error bitset, 4 bytes, little-endian (not confirmed, see [Byte order](#byte-order)). Lowest set bit n (from 0) = `ER<n+1>` |
 | 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C. The mix button pours it only when the hot water is above 85 °C (see below) |
 
 ### Temperatures
@@ -53,15 +55,15 @@ a boil to 88 °C, a 250 mL drink at 40 °C poured.
 
 ### Byte order
 
-All values on the wire are little-endian (`0e010000` = 270 mL cold cup size). The app writes
-little-endian. Its BLE layer reverses every value it reads (`BLECommunication`), and its parsers
-then read big-endian, so the result is the same.
+All values on the wire are little-endian (`0e010000` = 270 mL cold cup size). The error bitset
+(000a) is probably little-endian too, but the bar never reported an error, so no live value
+confirmed it. The integration shows the raw bytes in the `raw` attribute of the error sensor.
 
 ## Config parameter ids
 
 Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 
-| Id | Name | Live value | Notes |
+| Id | Name | Example value | Notes |
 |----|------|-----------|-------|
 | 1 | Cold target temperature | 10 | °C, 3-20 |
 | 2 | Hot target temperature | 0 | Relative level 0-10. 0 is the hottest: with 0, the bar menu showed a full thermometer |
@@ -69,13 +71,13 @@ Ranges are those of the app's controls. The app does not show 11, 12, 13 and 16.
 | 4 | Cold cup size | 270 | mL, 0-300 in steps of 10. 0 turns off the measured pour |
 | 5 | Hot cup size | 60 | same as 4 |
 | 6 | Mix cup size | 140 | same as 4 |
-| 7 | Child lock | 0 | 1 = on |
+| 7 | Child lock | 0 | 1 = on. On 2026-12-02, with the lock on from the bar menu, a 50 mL drink at 60 °C (000b) did not pour. The bar asked to release the lock |
 | 8 | Energy saving | 30 | Minutes without use before the bar stops heating. 30-240, 0 = off. The bar menu calls it "heating off after" |
 | 9 | First alarm | 0 | Wake-up boil. Bytes: minute, hour, on, 0. Writes are not reliable, see [Writes that the bar does not keep](#writes-that-the-bar-does-not-keep). The integration does not use it |
 | 10 | Second alarm | 0 | same as 9 |
-| 11 | UV time | 629 | Days since the UV-C lamp change. The bar menu shows 360 minus this ("-269 days"). Reset on the bar only |
-| 12 | Filter time | 175 | Days since the filter change. The bar menu shows 180 minus this ("5 days"). Reset on the bar only. The home screen already shows "replace filter" at 5 days left |
-| 13 | Global water usage | 5180 | Liters the bar produced, read-only. A 1 L pour on 2026-12-01 moved it to 5181 |
+| 11 | UV time | 300 | Days since the UV-C lamp change. The bar menu shows 360 minus this, negative when overdue. Reset on the bar only |
+| 12 | Filter time | 90 | Days since the filter change. The bar menu shows 180 minus this. Reset on the bar only. The home screen already shows "replace filter" at 5 days left |
+| 13 | Global water usage | 1200 | Liters the bar produced, read-only. A 1 L pour moved it by 1 |
 | 14 | Clock definition | 0 | 0 = 12 h, 1 = 24 h. The app never writes it |
 | 15 | Machine time | 0 | Write only, bytes: minute, hour, 0, 0. The app writes it on every dashboard refresh. Verified 2026-12-01: the bar showed the right time after one write. The weekday is set on the bar only |
 | 16 | Boiling temperature | 100 | °C. The app never writes it |
@@ -95,6 +97,9 @@ later checked it:
 
 | Id | Writes | Kept |
 |----|--------|------|
+| 7 | 1 write alone (1 → 0), on 2026-12-02 | 0 of 1. The bar menu still showed the lock on |
+| 7 | 3 double writes (off, on, off; twice 1.5 s apart, one connection), on 2026-12-02 | 3 of 3. The bar menu and the lock showed each change |
+| 4 | 1 double write, on 2026-12-02 | 1 of 1. The bar used the new amount |
 | 8 | 5 writes, some alone and some 1-2 s after another write | 5 of 5 |
 | 9 | 4 writes alone (on, off twice, a time change) | 0 of 4. The bar kept the old value |
 | 9 | 3 writes about 1-2 s after another write to 9 | 3 of 3 |
@@ -107,7 +112,10 @@ One result does not fit: at night, 06:30 on → 06:30 off kept the "off", but th
 
 The cause is unknown. The app sends the same bytes (0004 id, then 0005 value). The only
 difference that we found: the app keeps one long connection, and the integration connects for
-each operation. We did not test if that is the cause. Ids 1-7 were not tested.
+each operation. We did not test if that is the cause. Ids 1-3, 5 and 6 were not tested.
 
-Because of these results, version 0.2.4 removed the daily goal and version 0.2.5 removed the
-wake-up boils. The integration does not read 9, 10, 17 and 18.
+The integration writes each value twice, 1.5 seconds apart, in one connection.
+
+Because of these results, the integration has no daily goal and no wake-up boils. It does not
+read 9, 10, 17 and 18. To check its own writes, the integration reads the value again in a new
+connection, 10 seconds after the write.

@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
@@ -16,7 +17,13 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from . import protocol
-from .const import BOILING_UPDATE_INTERVAL, DOMAIN, UPDATE_INTERVAL
+from .const import (
+    BOILING_UPDATE_INTERVAL,
+    CLOCK_SYNC_INTERVAL,
+    CONF_POLL_INTERVAL,
+    DEFAULT_POLL_MINUTES,
+    DOMAIN,
+)
 from .protocol import ConfigId, MixStatus
 
 if TYPE_CHECKING:
@@ -32,7 +39,7 @@ DISCONNECT_TIMEOUT_SECONDS = 10
 DRINK_POLL_SECONDS = 2
 # If the status never leaves NONE within this time, the bar did not take the drink.
 DRINK_START_GRACE_SECONDS = 15
-# The bar then waits 30 s for the button.
+# Upper bound only. The bar waits 30 s for the button, so a drink normally ends long before.
 DRINK_FOLLOW_SECONDS = 15 * 60
 ACTIVE_MIX = (MixStatus.IN_PROGRESS, MixStatus.READY)
 
@@ -42,12 +49,17 @@ HOT_READY_CELSIUS = 85
 HEAT_POLL_SECONDS = 5
 HEAT_TIMEOUT_SECONDS = 10 * 60
 
+# A read in the same connection returns the written value even when the bar drops it.
+WRITE_CHECK_DELAY_SECONDS = 10
+# The bar dropped single writes to 7, 9, 17 and 18, but kept a second write 1-2 s later.
+REPEAT_WRITE_DELAY_SECONDS = 1.5
+
 
 class DeviceNotFound(BleakError):
     """Home Assistant has no connectable advertisement for the bar."""
 
 
-def _device_lock(hass: HomeAssistant, address: str) -> asyncio.Lock:
+def async_device_lock(hass: HomeAssistant, address: str) -> asyncio.Lock:
     """One lock per bar, shared by setup flows and the coordinator.
 
     Parallel connects to the same bar fail in BlueZ with InProgress and break pairing.
@@ -63,7 +75,7 @@ async def async_run_session[T](
     max_attempts: int = 3,
     use_services_cache: bool = True,
 ) -> T:
-    async with _device_lock(hass, address):
+    async with async_device_lock(hass, address):
         return await _async_run_session_locked(
             hass, address, action, max_attempts, use_services_cache
         )
@@ -105,24 +117,50 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
     config_entry: ConfigEntry
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.poll_interval = timedelta(
+            minutes=entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_MINUTES)
+        )
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=f"{DOMAIN} {entry.data[CONF_ADDRESS]}",
-            update_interval=UPDATE_INTERVAL,
+            update_interval=self.poll_interval,
         )
         self.address: str = entry.data[CONF_ADDRESS]
         self._drink_task: asyncio.Task[None] | None = None
         self.drink_heating = False
+        self._clock_synced_at: datetime | None = None
+        # Serializes write-and-check, so a check never sees a later write.
+        self._write_lock = asyncio.Lock()
+        # Set by a reconfigure flow, so polls do not take the bar's pairing window.
+        self.paused = False
 
     async def _session[T](self, action: Callable[[BleakClientWithServiceCache], Awaitable[T]]) -> T:
         return await async_run_session(self.hass, self.address, action)
 
+    @property
+    def drink_running(self) -> bool:
+        return self._drink_task is not None and not self._drink_task.done()
+
+    def _raise_if_drink_running(self) -> None:
+        # The drink session holds the only connection, for up to 10 minutes while it heats.
+        if self.drink_running:
+            raise HomeAssistantError(
+                "The water bar is busy with a drink. Try again after the drink is poured"
+            )
+
     async def _async_update_data(self) -> protocol.PrimoState:
+        if (self.drink_running or self.paused) and self.data is not None:
+            # A drink session updates the data itself.
+            return self.data
+        if self.paused:
+            raise UpdateFailed(f"Pairing with Tami4 Primo {self.address}")
         try:
             state = await self._session(self._sync_clock_and_read)
         except CONNECTION_ERRORS as err:
+            # The bar can come back from a power cut with a reset clock.
+            self._clock_synced_at = None
             raise UpdateFailed(f"Cannot read Tami4 Primo {self.address}: {err}") from err
         _LOGGER.debug("Tami4 Primo %s state: %s", self.address, state)
         self._set_interval_for(state)
@@ -135,56 +173,79 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
 
     def _set_interval_for(self, state: protocol.PrimoState) -> None:
         fast = state.boiling or state.mix_status in ACTIVE_MIX
-        self.update_interval = BOILING_UPDATE_INTERVAL if fast else UPDATE_INTERVAL
+        self.update_interval = BOILING_UPDATE_INTERVAL if fast else self.poll_interval
+
+    def set_poll_interval(self, minutes: int) -> None:
+        self.poll_interval = timedelta(minutes=minutes)
+        if self.data is not None:
+            self._set_interval_for(self.data)
+        # Replace the poll that is already scheduled with the old interval.
+        self._schedule_refresh()
 
     async def _sync_clock_and_read(
         self, client: BleakClientWithServiceCache
     ) -> protocol.PrimoState:
         now = dt_util.now()
-        try:
-            await protocol.set_machine_time(client, now.hour, now.minute)
-        except BleakError as err:
-            _LOGGER.debug("Clock sync on %s failed: %s", self.address, err)
+        if self._clock_synced_at is None or now - self._clock_synced_at >= CLOCK_SYNC_INTERVAL:
+            try:
+                await protocol.set_machine_time(client, now.hour, now.minute)
+            except CONNECTION_ERRORS as err:
+                _LOGGER.debug("Clock sync on %s failed: %s", self.address, err)
+            else:
+                self._clock_synced_at = now
         return await protocol.read_state(client)
 
     async def async_boil(self) -> None:
+        self._raise_if_drink_running()
         await self._session(protocol.start_boil)
         await self.async_request_refresh()
 
-    async def async_update_config(
-        self, config_id: ConfigId, transform: Callable[[int], int]
-    ) -> None:
-        """Read a config value, write transform(value), and check what the bar kept."""
+    async def async_write_config(self, config_id: ConfigId, value: int) -> None:
+        """Write a config value, then check in a new connection that the bar kept it."""
+        self._raise_if_drink_running()
 
-        async def action(client: BleakClientWithServiceCache) -> tuple[int, int]:
-            wanted = transform(await protocol.read_config(client, config_id))
-            await protocol.write_config(client, config_id, wanted)
-            return wanted, await protocol.read_config(client, config_id)
+        async def write(client: BleakClientWithServiceCache) -> None:
+            await protocol.write_config(client, config_id, value)
+            await asyncio.sleep(REPEAT_WRITE_DELAY_SECONDS)
+            await protocol.write_config(client, config_id, value)
 
-        try:
-            wanted, stored = await self._session(action)
-        except CONNECTION_ERRORS as err:
-            raise HomeAssistantError(f"Cannot write to the water bar: {err}") from err
+        async def read(client: BleakClientWithServiceCache) -> int:
+            return await protocol.read_config(client, config_id)
+
+        async with self._write_lock:
+            try:
+                await self._session(write)
+            except CONNECTION_ERRORS as err:
+                raise HomeAssistantError(f"Cannot write to the water bar: {err}") from err
+            await asyncio.sleep(WRITE_CHECK_DELAY_SECONDS)
+            try:
+                stored = await self._session(read)
+            except CONNECTION_ERRORS as err:
+                raise HomeAssistantError(
+                    f"Sent the change to the water bar, but cannot check that it kept it: {err}"
+                ) from err
         _LOGGER.debug(
-            "Config %s on %s: wrote %s, bar has %s", config_id, self.address, wanted, stored
+            "Config %s on %s: wrote %s, bar has %s", config_id, self.address, value, stored
         )
         if self.data is not None:
             self.async_set_updated_data(
                 replace(self.data, config={**self.data.config, config_id: stored})
             )
-        if stored != wanted:
+        if stored != value:
             raise HomeAssistantError(
-                f"The water bar kept {stored} for {config_id.name}, not {wanted}"
+                f"The water bar kept {stored} for {config_id.name}, not {value}"
             )
-
-    async def async_write_config(self, config_id: ConfigId, value: int) -> None:
-        await self.async_update_config(config_id, lambda _: value)
 
     async def async_prepare_drink(self, quantity_ml: int, temperature_celsius: int) -> None:
         """Start a drink and return. A background session follows it until it is poured."""
         protocol.mix_payload(quantity_ml, temperature_celsius)
-        if self._drink_task is not None and not self._drink_task.done():
+        if self.drink_running:
             raise HomeAssistantError("The water bar is already preparing a drink")
+        if self._write_lock.locked():
+            # A drink holds the connection for minutes, and the check of the write would wait.
+            raise HomeAssistantError(
+                "The water bar is busy with a settings change. Try again in a few seconds"
+            )
         started: asyncio.Future[None] = self.hass.loop.create_future()
         self._drink_task = self.config_entry.async_create_background_task(
             self.hass,

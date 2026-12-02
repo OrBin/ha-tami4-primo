@@ -1,4 +1,4 @@
-"""Temporary BlueZ pairing agent that confirms pairing with one device only.
+"""BlueZ helpers for pairing: a temporary agent that confirms one device, and bond removal.
 
 The bar asks for a pairing confirmation (as the iPhone "Pair" dialog does). Home Assistant
 registers no BlueZ agent, so bluetoothd rejects the pairing with
@@ -22,6 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 AGENT_PATH = "/org/homeassistant/tami4_primo/agent"
 BLUEZ = "org.bluez"
 REJECTED = "org.bluez.Error.Rejected"
+SERVICE_UNKNOWN = "org.freedesktop.DBus.Error.ServiceUnknown"
 
 
 class _ConfirmOneDeviceAgent(ServiceInterface):
@@ -108,4 +109,38 @@ async def confirm_pairing_with(address: str) -> AsyncIterator[None]:
                 _LOGGER.debug("Unregistered BlueZ pairing agent")
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Unregistering the BlueZ agent failed: %s", err)
+        bus.disconnect()
+
+
+async def remove_bond(address: str) -> None:
+    """Remove the BlueZ device and its stored key, so the next pairing bonds again.
+
+    When the bar forgets Home Assistant (for example after a reset), BlueZ keeps the old key, and
+    Bleak skips Pair() for a device that BlueZ calls paired. Does nothing without BlueZ.
+    """
+    try:
+        bus = await MessageBus(bus_type=BusType.SYSTEM, negotiate_unix_fd=False).connect()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("No system D-Bus, no bond to remove: %s", err)
+        return
+
+    device_node = "dev_" + address.upper().replace(":", "_")
+    try:
+        root = await bus.introspect(BLUEZ, "/org/bluez")
+        for adapter in root.nodes:
+            path = f"/org/bluez/{adapter.name}"
+            node = await bus.introspect(BLUEZ, path)
+            if not any(child.name == device_node for child in node.nodes):
+                continue
+            manager = bus.get_proxy_object(BLUEZ, path, node).get_interface("org.bluez.Adapter1")
+            await manager.call_remove_device(f"{path}/{device_node}")
+            _LOGGER.debug("Removed the BlueZ bond with %s on %s", address, adapter.name)
+    except DBusError as err:
+        if err.type == SERVICE_UNKNOWN:
+            _LOGGER.debug("No BlueZ, no bond to remove: %s", err)
+        else:
+            _LOGGER.warning("Could not remove the old Bluetooth bond with %s: %s", address, err)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Could not remove the old Bluetooth bond with %s: %s", address, err)
+    finally:
         bus.disconnect()
