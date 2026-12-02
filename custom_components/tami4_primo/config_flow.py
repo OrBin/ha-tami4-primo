@@ -115,18 +115,46 @@ class PrimoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        coordinator = self._loaded_coordinator()
+        if coordinator is not None and coordinator.drink_running:
+            return self.async_abort(reason="drink_running")
+        self._address = self._get_reconfigure_entry().data[CONF_ADDRESS]
+        return self.async_show_menu(
+            step_id="reconfigure", menu_options=["check_connection", "pair_again"]
+        )
+
+    async def async_step_check_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read the firmware with the current bond. Changes nothing on the adapter."""
+        assert self._address is not None
+        try:
+            async with asyncio.timeout(ATTEMPT_TIMEOUT_SECONDS):
+                main, connectivity = await async_run_session(
+                    self.hass, self._address, protocol.read_firmware
+                )
+        except CONNECTION_ERRORS as err:
+            _LOGGER.debug("Connection check with %s failed: %s", self._address, err)
+            return self.async_abort(
+                reason="check_failed", description_placeholders={"address": self._address}
+            )
+        return self.async_update_reload_and_abort(
+            self._get_reconfigure_entry(),
+            data_updates={CONF_FIRMWARE: main, CONF_CONNECTIVITY_FIRMWARE: connectivity},
+            reason="check_ok",
+            reload_even_if_entry_is_unchanged=False,
+        )
+
+    async def async_step_pair_again(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Pair again, for example after the bar forgot Home Assistant. Keeps the entities.
 
         Pairing removes the current bond first, so the form warns before it starts.
         """
-        entry = self._get_reconfigure_entry()
-        coordinator = self._loaded_coordinator()
-        if coordinator is not None and coordinator.drink_running:
-            return self.async_abort(reason="drink_running")
-        self._address = entry.data[CONF_ADDRESS]
         if user_input is None:
             return self.async_show_form(
-                step_id="reconfigure", description_placeholders={"address": self._address}
+                step_id="pair_again", description_placeholders={"address": self._address}
             )
         return await self.async_step_pair(user_input)
 

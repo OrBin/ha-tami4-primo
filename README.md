@@ -245,12 +245,14 @@ Details are in [docs/PROTOCOL.md](docs/PROTOCOL.md#writes-that-the-bar-does-not-
 
 5. When the bar shows that pairing started, press Submit.
 
-If the bar forgets Home Assistant, for example after a reset, every poll fails. To pair again
-and keep the entities, go to **Settings** > **Devices & services**, open "Tami4 Primo Connect",
-select the three dots of the bar, and select **Reconfigure**. Start pairing on the bar before you
-press Submit. Reconfigure removes the current pairing from the Bluetooth adapter first. If the new
-pairing fails, Home Assistant cannot read the bar until you pair it again. We did not test this
-with a bar that forgot Home Assistant.
+If the bar forgets Home Assistant, for example after a reset, every poll fails. To fix it and
+keep the entities, go to **Settings** > **Devices & services**, open "Tami4 Primo Connect",
+select the three dots of the bar, and select **Reconfigure**. Then select one of these:
+
+- **Check the connection**: reads the bar with the current pairing. It changes nothing.
+- **Pair again**: start pairing on the bar before you press Submit. This removes the current
+  pairing from the Bluetooth adapter first. If the new pairing fails, Home Assistant cannot read
+  the bar until you pair it again. We did not test this with a bar that forgot Home Assistant.
 
 When you delete the integration, it removes the pairing from the Bluetooth adapter. We know no
 way to remove Home Assistant from the list of up to 6 paired devices on the bar.
