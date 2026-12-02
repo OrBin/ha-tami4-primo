@@ -22,6 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 AGENT_PATH = "/org/homeassistant/tami4_primo/agent"
 BLUEZ = "org.bluez"
 REJECTED = "org.bluez.Error.Rejected"
+SERVICE_UNKNOWN = "org.freedesktop.DBus.Error.ServiceUnknown"
 
 
 class _ConfirmOneDeviceAgent(ServiceInterface):
@@ -134,6 +135,11 @@ async def remove_bond(address: str) -> None:
             manager = bus.get_proxy_object(BLUEZ, path, node).get_interface("org.bluez.Adapter1")
             await manager.call_remove_device(f"{path}/{device_node}")
             _LOGGER.debug("Removed the BlueZ bond with %s on %s", address, adapter.name)
+    except DBusError as err:
+        if err.type == SERVICE_UNKNOWN:
+            _LOGGER.debug("No BlueZ, no bond to remove: %s", err)
+        else:
+            _LOGGER.warning("Could not remove the old Bluetooth bond with %s: %s", address, err)
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Could not remove the old Bluetooth bond with %s: %s", address, err)
     finally:

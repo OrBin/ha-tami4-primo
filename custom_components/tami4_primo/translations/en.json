@@ -8,6 +8,10 @@
           "address": "Device"
         }
       },
+      "reconfigure": {
+        "title": "Pair with the water bar again",
+        "description": "This removes the current pairing with {address} from the Bluetooth adapter, and then pairs again. If the new pairing fails, Home Assistant cannot read the bar until you pair it again.\n\nFirst start pairing on the bar: press OK and go to Settings (הגדרות) > Bluetooth connection settings (הגדרות חיבור Bluetooth) > Bluetooth pairing (צימוד Bluetooth), then press OK. When the bar shows that pairing started, press Submit."
+      },
       "pair": {
         "title": "Pair with the water bar",
         "description": "On the bar, press OK and go to Settings (הגדרות) > Bluetooth connection settings (הגדרות חיבור Bluetooth) > Bluetooth pairing (צימוד Bluetooth), then press OK. When the bar shows that pairing started, press Submit. Home Assistant removes any old pairing with {address} and tries to connect for 2 minutes."
@@ -23,6 +27,7 @@
     "abort": {
       "already_configured": "This water bar is already configured.",
       "reconfigure_successful": "Paired with the water bar again.",
+      "drink_running": "The water bar is preparing a drink. Try again after the drink is poured.",
       "no_devices_found": "No Tami4 Primo Connect found over Bluetooth."
     },
     "progress": {

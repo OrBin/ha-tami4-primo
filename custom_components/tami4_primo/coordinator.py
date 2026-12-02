@@ -131,6 +131,10 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         self._drink_task: asyncio.Task[None] | None = None
         self.drink_heating = False
         self._clock_synced_at: datetime | None = None
+        # Serializes write-and-check, so a check never sees a later write.
+        self._write_lock = asyncio.Lock()
+        # Set by a reconfigure flow, so polls do not take the bar's pairing window.
+        self.paused = False
 
     async def _session[T](self, action: Callable[[BleakClientWithServiceCache], Awaitable[T]]) -> T:
         return await async_run_session(self.hass, self.address, action)
@@ -147,12 +151,16 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
             )
 
     async def _async_update_data(self) -> protocol.PrimoState:
-        if self.drink_running and self.data is not None:
-            # The drink session updates the data itself.
+        if (self.drink_running or self.paused) and self.data is not None:
+            # A drink session updates the data itself.
             return self.data
+        if self.paused:
+            raise UpdateFailed(f"Pairing with Tami4 Primo {self.address}")
         try:
             state = await self._session(self._sync_clock_and_read)
         except CONNECTION_ERRORS as err:
+            # The bar can come back from a power cut with a reset clock.
+            self._clock_synced_at = None
             raise UpdateFailed(f"Cannot read Tami4 Primo {self.address}: {err}") from err
         _LOGGER.debug("Tami4 Primo %s state: %s", self.address, state)
         self._set_interval_for(state)
@@ -171,6 +179,8 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         self.poll_interval = timedelta(minutes=minutes)
         if self.data is not None:
             self._set_interval_for(self.data)
+        # Replace the poll that is already scheduled with the old interval.
+        self._schedule_refresh()
 
     async def _sync_clock_and_read(
         self, client: BleakClientWithServiceCache
@@ -202,12 +212,18 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         async def read(client: BleakClientWithServiceCache) -> int:
             return await protocol.read_config(client, config_id)
 
-        try:
-            await self._session(write)
+        async with self._write_lock:
+            try:
+                await self._session(write)
+            except CONNECTION_ERRORS as err:
+                raise HomeAssistantError(f"Cannot write to the water bar: {err}") from err
             await asyncio.sleep(WRITE_CHECK_DELAY_SECONDS)
-            stored = await self._session(read)
-        except CONNECTION_ERRORS as err:
-            raise HomeAssistantError(f"Cannot write to the water bar: {err}") from err
+            try:
+                stored = await self._session(read)
+            except CONNECTION_ERRORS as err:
+                raise HomeAssistantError(
+                    f"Sent the change to the water bar, but cannot check that it kept it: {err}"
+                ) from err
         _LOGGER.debug(
             "Config %s on %s: wrote %s, bar has %s", config_id, self.address, value, stored
         )
@@ -225,6 +241,11 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         protocol.mix_payload(quantity_ml, temperature_celsius)
         if self.drink_running:
             raise HomeAssistantError("The water bar is already preparing a drink")
+        if self._write_lock.locked():
+            # A drink holds the connection for minutes, and the check of the write would wait.
+            raise HomeAssistantError(
+                "The water bar is busy with a settings change. Try again in a few seconds"
+            )
         started: asyncio.Future[None] = self.hass.loop.create_future()
         self._drink_task = self.config_entry.async_create_background_task(
             self.hass,
