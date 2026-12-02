@@ -4,7 +4,7 @@ version = "0.3.0"
 requires-python = ">=3.13"
 
 [dependency-groups]
-dev = ["pytest", "pytest-asyncio", "ruff", "bleak"]
+dev = ["pytest", "pytest-asyncio", "ruff"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
