@@ -38,7 +38,7 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
 | 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
 | 000a | read | Error bitset, 4 bytes, little-endian (not confirmed, see [Byte order](#byte-order)). Lowest set bit n (from 0) = `ER<n+1>` |
-| 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C. The mix button pours it only when the hot water is above 85 °C (see below) |
+| 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C. The mix button pours it only when the hot water is above 85 °C, except a drink at the cold water temperature (see below) |
 
 ### Temperatures
 
@@ -52,6 +52,11 @@ A drink reports READY (0009 = 2) after about 4 s, and the mix button flashes for
 the hot water is cold. The button pours only when the hot water is above 85 °C, as for hot water
 in the manual. On 2026-12-01, five drinks at 74-76 °C did not pour (10-40 °C, 250-1000 mL). After
 a boil to 88 °C, a 250 mL drink at 40 °C poured.
+
+A drink that needs no hot water pours without a boil. On 2026-12-09, a 100 mL drink at 13 °C, with
+the cold water at 13 °C and the hot water at 52 °C, poured about 100 mL. A drink colder than the
+cold water is not tested with the hot water below 85 °C. A 3 °C drink poured, but the bar started
+a boil on its own just before, and the hot water was at 96 °C after the drink.
 
 ### Byte order
 

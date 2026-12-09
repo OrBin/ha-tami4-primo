@@ -45,6 +45,7 @@ ACTIVE_MIX = (MixStatus.IN_PROGRESS, MixStatus.READY)
 
 # The bar pours hot or mixed water only above 85 °C (manual). Below it, a drink still
 # reports READY, but the mix button does nothing. Seen live on 2026-12-01 at 74 °C.
+# A drink at the cold water temperature needs no hot water: it poured at 52 °C on 2026-12-09.
 HOT_READY_CELSIUS = 85
 HEAT_POLL_SECONDS = 5
 HEAT_TIMEOUT_SECONDS = 10 * 60
@@ -275,8 +276,8 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         self, quantity_ml: int, temperature_celsius: int, started: asyncio.Future[None]
     ) -> None:
         async def action(client: BleakClientWithServiceCache) -> None:
-            _, hot = await protocol.read_temperatures(client)
-            if hot <= HOT_READY_CELSIUS:
+            cold, hot = await protocol.read_temperatures(client)
+            if temperature_celsius > cold and hot <= HOT_READY_CELSIUS:
                 await protocol.start_boil(client)
                 self.drink_heating = True
                 self.async_update_listeners()
