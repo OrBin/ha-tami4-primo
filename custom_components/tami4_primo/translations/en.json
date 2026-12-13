@@ -153,6 +153,34 @@
           "description": "Water temperature, 3 to 99 °C."
         }
       }
+    },
+    "prepare_cold_drink": {
+      "name": "Prepare cold drink",
+      "description": "Prepares a drink at the current cold water temperature. It does not boil the water. When the drink is ready, the bar beeps twice and its mix button flashes for 30 seconds. Press the button to pour.",
+      "fields": {
+        "device_id": {
+          "name": "Water bar",
+          "description": "The water bar that prepares the drink."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "Amount of water, 50 to 1000 mL. If you leave it out, the action uses the cold water cup size of the bar."
+        }
+      }
+    },
+    "prepare_lukewarm_drink": {
+      "name": "Prepare lukewarm drink",
+      "description": "Prepares a drink at the lukewarm water set temperature of the bar. The bar pours only when its hot water is above 85 °C, so this action boils the water first when needed. When the drink is ready, the bar beeps twice and its mix button flashes for 30 seconds. Press the button to pour.",
+      "fields": {
+        "device_id": {
+          "name": "Water bar",
+          "description": "The water bar that prepares the drink."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "Amount of water, 50 to 1000 mL. If you leave it out, the action uses the lukewarm water cup size of the bar."
+        }
+      }
     }
   }
 }

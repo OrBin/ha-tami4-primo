@@ -142,3 +142,26 @@ async def test_write_config():
         (protocol.CHAR_CONFIG_ID, bytes([7])),
         (protocol.CHAR_CONFIG_VALUE, bytes([1, 0, 0, 0])),
     ]
+
+
+async def test_cold_preset_uses_cold_temperature_and_cup_size():
+    assert await protocol.read_preset_drink(FakeBar(), protocol.COLD_DRINK, 14, None) == (270, 14)
+
+
+async def test_cold_preset_keeps_given_amount_and_clamps_temperature():
+    assert await protocol.read_preset_drink(FakeBar(), protocol.COLD_DRINK, 1, 500) == (500, 3)
+
+
+async def test_lukewarm_preset_uses_settings():
+    assert await protocol.read_preset_drink(FakeBar(), protocol.LUKEWARM_DRINK, 14, None) == (
+        140,
+        36,
+    )
+
+
+@pytest.mark.parametrize("cup_size", [0, 40])
+async def test_preset_rejects_unusable_cup_size(cup_size):
+    bar = FakeBar()
+    bar.config[C.COLD_CUP_SIZE] = cup_size.to_bytes(4, "little")
+    with pytest.raises(ValueError, match="cold cup size"):
+        await protocol.read_preset_drink(bar, protocol.COLD_DRINK, 14, None)

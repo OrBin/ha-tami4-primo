@@ -216,6 +216,37 @@ async def set_machine_time(client: GattClient, hour: int, minute: int) -> None:
     await write_config(client, ConfigId.MACHINE_TIME, machine_time_config(hour, minute))
 
 
+@dataclass(frozen=True)
+class DrinkPreset:
+    name: str
+    cup_size: ConfigId
+    # None: the cold water temperature at the time of the drink.
+    temperature: ConfigId | None
+
+
+COLD_DRINK = DrinkPreset("cold", ConfigId.COLD_CUP_SIZE, None)
+LUKEWARM_DRINK = DrinkPreset("lukewarm", ConfigId.MIX_CUP_SIZE, ConfigId.MIX_TARGET_TEMPERATURE)
+
+
+async def read_preset_drink(
+    client: GattClient, preset: DrinkPreset, cold_celsius: int, quantity_ml: int | None
+) -> tuple[int, int]:
+    """Return the quantity and temperature of a preset drink. Missing values come from the bar."""
+    if quantity_ml is None:
+        quantity_ml = await read_config(client, preset.cup_size)
+        if not DRINK_MIN_ML <= quantity_ml <= DRINK_MAX_ML:
+            raise ValueError(
+                f"The {preset.name} cup size is {quantity_ml} mL. "
+                f"Give an amount of {DRINK_MIN_ML}-{DRINK_MAX_ML} mL"
+            )
+    if preset.temperature is None:
+        temperature_celsius = max(cold_celsius, DRINK_MIN_CELSIUS)
+    else:
+        temperature_celsius = await read_config(client, preset.temperature)
+    mix_payload(quantity_ml, temperature_celsius)
+    return quantity_ml, temperature_celsius
+
+
 async def start_mix(client: GattClient, quantity_ml: int, temperature_celsius: int) -> None:
     """Prepare a drink. When it is ready, the bar beeps and waits for its mix button."""
     await _write(client, CHAR_MIX_HEATING, mix_payload(quantity_ml, temperature_celsius))
