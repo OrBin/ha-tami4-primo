@@ -53,10 +53,14 @@ the hot water is cold. The button pours only when the hot water is above 85 °C,
 in the manual. On 2026-12-01, five drinks at 74-76 °C did not pour (10-40 °C, 250-1000 mL). After
 a boil to 88 °C, a 250 mL drink at 40 °C poured.
 
-A drink that needs no hot water pours without a boil. On 2026-12-09, a 100 mL drink at 13 °C, with
-the cold water at 13 °C and the hot water at 52 °C, poured about 100 mL. A drink colder than the
-cold water is not tested with the hot water below 85 °C. A 3 °C drink poured, but the bar started
-a boil on its own just before, and the hot water was at 96 °C after the drink.
+A drink at or a little above the cold water temperature pours without a boil. On 2026-12-09, a 100
+mL drink at 13 °C, with the cold water at 13 °C and the hot water at 52 °C, poured about 100 mL. On
+2026-12-13, with the cold water at 13 °C and without a boil, 100 mL drinks at 14, 16 and 18 °C
+poured. At 18 °C, some water came from the hot spout. At 16 °C, none did. The integration does not
+boil for a drink up to 5 °C above the cold water. It sends such a drink at most 3 °C above the cold
+water, so that no water comes from the hot spout. A drink colder than the cold water is not tested
+with the hot water below 85 °C. A 3 °C drink poured, but the bar started a boil on its own just
+before, and the hot water was at 96 °C after the drink.
 
 ### Byte order
 

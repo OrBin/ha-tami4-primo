@@ -47,6 +47,10 @@ ACTIVE_MIX = (MixStatus.IN_PROGRESS, MixStatus.READY)
 # reports READY, but the mix button does nothing. Seen live on 2026-12-01 at 74 °C.
 # A drink at the cold water temperature needs no hot water: it poured at 52 °C on 2026-12-09.
 HOT_READY_CELSIUS = 85
+# With the hot water below 85 °C, drinks up to 5 °C above the cold water poured on 2026-12-13.
+# At +5 °C some water came from the hot spout, at +3 °C none did.
+COLD_MARGIN_CELSIUS = 5
+COLD_ONLY_MARGIN_CELSIUS = 3
 HEAT_POLL_SECONDS = 5
 HEAT_TIMEOUT_SECONDS = 10 * 60
 
@@ -277,7 +281,18 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
     ) -> None:
         async def action(client: BleakClientWithServiceCache) -> None:
             cold, hot = await protocol.read_temperatures(client)
-            if temperature_celsius > cold and hot <= HOT_READY_CELSIUS:
+            mix_celsius = temperature_celsius
+            needs_hot = temperature_celsius > cold and hot <= HOT_READY_CELSIUS
+            if needs_hot and temperature_celsius <= cold + COLD_MARGIN_CELSIUS:
+                mix_celsius = min(temperature_celsius, cold + COLD_ONLY_MARGIN_CELSIUS)
+                needs_hot = False
+                _LOGGER.debug(
+                    "Drink at %s °C pours at %s °C without a boil, cold water at %s °C",
+                    temperature_celsius,
+                    mix_celsius,
+                    cold,
+                )
+            if needs_hot:
                 await protocol.start_boil(client)
                 self.drink_heating = True
                 self.async_update_listeners()
@@ -288,7 +303,7 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
                         HOT_READY_CELSIUS,
                     )
                     return
-            await protocol.start_mix(client, quantity_ml, temperature_celsius)
+            await protocol.start_mix(client, quantity_ml, mix_celsius)
             if not started.done():
                 started.set_result(None)
             self.drink_heating = False

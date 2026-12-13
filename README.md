@@ -41,8 +41,8 @@ The integration sets the bar clock (hour and minute) when it starts and then onc
 
 `tami4_primo.prepare_drink` prepares a drink with an amount (50-1000 mL) and a temperature
 (3-99 °C). The bar pours a drink only when its hot water is above 85 °C, so the action boils
-the water first when needed. A drink at or below the cold water temperature does not boil. When the drink is ready, the bar beeps twice and its mix button
-flashes for 30 seconds.
+the water first when needed. A drink at most 5 °C warmer than the cold water does not boil (see
+below). When the drink is ready, the bar beeps twice and its mix button flashes for 30 seconds.
 Press the button to pour. To keep favorite drinks, make one script per drink.
 
 The action returns when the bar starts to prepare the drink, or to boil. It does not wait for the
@@ -53,10 +53,16 @@ While Home Assistant prepares a drink, it stays connected to the bar, for up to 
 the water heats. In that time, the Boil button and settings changes fail with an error. Try
 again after the drink is poured.
 
-A drink warmer than the cold water needs hot water above 85 °C, also a cool one. The bar did not
+A drink more than 5 °C warmer than the cold water needs hot water above 85 °C. The bar did not
 pour drinks of 10-40 °C when its hot water was at 74-76 °C. So a cool drink can also start a full
-boil. A drink at the cold water temperature poured with the hot water at 52 °C. We did not test a
-drink colder than the cold water while the hot water was below 85 °C.
+boil.
+
+If the hot water is at or below 85 °C, a drink at most 5 °C warmer than the cold water pours
+without a boil, at most 3 °C warmer than the cold water. For example, with the cold water at 13 °C,
+a 15 °C drink pours at 15 °C, and an 18 °C drink pours at 16 °C. The bar poured drinks up to 5 °C
+warmer than the cold water without hot water above 85 °C. At +5 °C some water came from the hot
+spout, and at +3 °C none did. We did not test a drink colder than the cold water while the hot
+water was below 85 °C.
 
 ## Safety
 
