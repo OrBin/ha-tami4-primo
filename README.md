@@ -64,6 +64,13 @@ warmer than the cold water without hot water above 85 °C. At +5 °C some water 
 spout, and at +3 °C none did. We did not test a drink colder than the cold water while the hot
 water was below 85 °C.
 
+`tami4_primo.prepare_cold_drink` prepares a drink at the cold water temperature. The integration
+reads that temperature when it sends the drink, so the drink never boils the water.
+`tami4_primo.prepare_lukewarm_drink` prepares a drink at the "Lukewarm water set temperature"
+setting, and boils the water first when needed. Both actions take an optional amount (50-1000 mL).
+If you leave it out, the action uses the cup size setting for that water type. If that cup size is
+0 or below 50 mL, the action fails and asks for an amount.
+
 ## Safety
 
 Read this before you use `tami4_primo.prepare_drink` or put it on a dashboard.

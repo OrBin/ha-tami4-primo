@@ -12,7 +12,7 @@ from bleak_retry_connector import BleakClientWithServiceCache, establish_connect
 from homeassistant.components import bluetooth
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -30,6 +30,9 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
+
+# Gets the quantity and temperature of a drink, given the cold water temperature.
+type DrinkResolver = Callable[[BleakClientWithServiceCache, int], Awaitable[tuple[int, int]]]
 
 
 CONNECTION_ERRORS = (BleakError, TimeoutError)
@@ -261,6 +264,23 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
     async def async_prepare_drink(self, quantity_ml: int, temperature_celsius: int) -> None:
         """Start a drink and return. A background session follows it until it is poured."""
         protocol.mix_payload(quantity_ml, temperature_celsius)
+
+        async def resolve(client: BleakClientWithServiceCache, cold: int) -> tuple[int, int]:
+            return quantity_ml, temperature_celsius
+
+        await self._async_start_drink(resolve)
+
+    async def async_prepare_preset_drink(
+        self, preset: protocol.DrinkPreset, quantity_ml: int | None
+    ) -> None:
+        """Start a drink with the bar's own settings for the values not given."""
+
+        async def resolve(client: BleakClientWithServiceCache, cold: int) -> tuple[int, int]:
+            return await protocol.read_preset_drink(client, preset, cold, quantity_ml)
+
+        await self._async_start_drink(resolve)
+
+    async def _async_start_drink(self, resolve: DrinkResolver) -> None:
         if self.drink_running:
             raise HomeAssistantError("The water bar is already preparing a drink")
         if self._write_lock.locked():
@@ -271,16 +291,18 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
         started: asyncio.Future[None] = self.hass.loop.create_future()
         self._drink_task = self.config_entry.async_create_background_task(
             self.hass,
-            self._async_run_drink(quantity_ml, temperature_celsius, started),
+            self._async_run_drink(resolve, started),
             f"{DOMAIN} drink {self.address}",
         )
         await started
 
-    async def _async_run_drink(
-        self, quantity_ml: int, temperature_celsius: int, started: asyncio.Future[None]
-    ) -> None:
+    async def _async_run_drink(self, resolve: DrinkResolver, started: asyncio.Future[None]) -> None:
         async def action(client: BleakClientWithServiceCache) -> None:
             cold, hot = await protocol.read_temperatures(client)
+            try:
+                quantity_ml, temperature_celsius = await resolve(client, cold)
+            except ValueError as err:
+                raise ServiceValidationError(str(err)) from err
             mix_celsius = temperature_celsius
             needs_hot = temperature_celsius > cold and hot <= HOT_READY_CELSIUS
             if needs_hot and temperature_celsius <= cold + COLD_MARGIN_CELSIUS:
@@ -316,7 +338,7 @@ class PrimoCoordinator(DataUpdateCoordinator[protocol.PrimoState]):
 
         try:
             await self._session(action)
-        except PairingInProgress as err:
+        except (PairingInProgress, ServiceValidationError) as err:
             started.set_exception(err)
         except CONNECTION_ERRORS as err:
             if started.done():

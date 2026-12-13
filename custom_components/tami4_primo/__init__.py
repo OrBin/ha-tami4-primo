@@ -25,6 +25,10 @@ PLATFORMS = [
 ]
 
 SERVICE_PREPARE_DRINK = "prepare_drink"
+PRESET_SERVICES = {
+    "prepare_cold_drink": protocol.COLD_DRINK,
+    "prepare_lukewarm_drink": protocol.LUKEWARM_DRINK,
+}
 ATTR_AMOUNT = "amount"
 ATTR_TEMPERATURE = "temperature"
 
@@ -37,6 +41,15 @@ PREPARE_DRINK_SCHEMA = vol.Schema(
         vol.Required(ATTR_TEMPERATURE): vol.All(
             vol.Coerce(int),
             vol.Range(min=protocol.DRINK_MIN_CELSIUS, max=protocol.DRINK_MAX_CELSIUS),
+        ),
+    }
+)
+
+PRESET_DRINK_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): cv.string,
+        vol.Optional(ATTR_AMOUNT): vol.All(
+            vol.Coerce(int), vol.Range(min=protocol.DRINK_MIN_ML, max=protocol.DRINK_MAX_ML)
         ),
     }
 )
@@ -54,6 +67,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(
         DOMAIN, SERVICE_PREPARE_DRINK, async_prepare_drink, schema=PREPARE_DRINK_SCHEMA
     )
+
+    async def async_prepare_preset_drink(call: ServiceCall) -> None:
+        coordinator = _coordinator_for_device(hass, call.data[ATTR_DEVICE_ID])
+        await coordinator.async_prepare_preset_drink(
+            PRESET_SERVICES[call.service], call.data.get(ATTR_AMOUNT)
+        )
+
+    for service in PRESET_SERVICES:
+        hass.services.async_register(
+            DOMAIN, service, async_prepare_preset_drink, schema=PRESET_DRINK_SCHEMA
+        )
     return True
 
 
