@@ -10,7 +10,7 @@ prepare_drink:
       example: 250
       selector:
         number:
-          min: 50
+          min: 60
           max: 1000
           step: 10
           unit_of_measurement: mL
@@ -38,7 +38,7 @@ prepare_cold_drink:
       example: 250
       selector:
         number:
-          min: 50
+          min: 40
           max: 1000
           step: 10
           unit_of_measurement: mL
@@ -56,7 +56,7 @@ prepare_lukewarm_drink:
       example: 250
       selector:
         number:
-          min: 50
+          min: 60
           max: 1000
           step: 10
           unit_of_measurement: mL

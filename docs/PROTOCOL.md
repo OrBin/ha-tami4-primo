@@ -38,7 +38,7 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
 | 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
 | 000a | read | Error bitset, 4 bytes, little-endian (not confirmed, see [Byte order](#byte-order)). Lowest set bit n (from 0) = `ER<n+1>` |
-| 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C. The mix button pours it only when the hot water is above 85 °C, except a drink at the cold water temperature (see below) |
+| 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C. The bar accepts less, but pours at least about 60 mL of hot water and 40 mL of cold water. The mix button pours it only when the hot water is above 85 °C, except a drink at the cold water temperature (see below) |
 
 ### Temperatures
 

@@ -129,7 +129,7 @@ async def test_mix_write():
     assert bar.writes == [(protocol.CHAR_MIX_HEATING, bytes([0xFA, 0, 60, 0]))]
 
 
-@pytest.mark.parametrize(("ml", "celsius"), [(40, 60), (1010, 60), (250, 2), (250, 100)])
+@pytest.mark.parametrize(("ml", "celsius"), [(30, 60), (1010, 60), (250, 2), (250, 100)])
 def test_mix_rejects_out_of_range(ml, celsius):
     with pytest.raises(ValueError):
         protocol.mix_payload(ml, celsius)
@@ -152,6 +152,13 @@ async def test_cold_preset_keeps_given_amount_and_clamps_temperature():
     assert await protocol.read_preset_drink(FakeBar(), protocol.COLD_DRINK, 1, 500) == (500, 3)
 
 
+async def test_lukewarm_preset_rejects_cup_size_below_hot_minimum():
+    bar = FakeBar()
+    bar.config[C.MIX_CUP_SIZE] = (50).to_bytes(4, "little")
+    with pytest.raises(ValueError, match="lukewarm cup size"):
+        await protocol.read_preset_drink(bar, protocol.LUKEWARM_DRINK, 14, None)
+
+
 async def test_lukewarm_preset_uses_settings():
     assert await protocol.read_preset_drink(FakeBar(), protocol.LUKEWARM_DRINK, 14, None) == (
         140,
@@ -159,7 +166,7 @@ async def test_lukewarm_preset_uses_settings():
     )
 
 
-@pytest.mark.parametrize("cup_size", [0, 40])
+@pytest.mark.parametrize("cup_size", [0, 30])
 async def test_preset_rejects_unusable_cup_size(cup_size):
     bar = FakeBar()
     bar.config[C.COLD_CUP_SIZE] = cup_size.to_bytes(4, "little")
