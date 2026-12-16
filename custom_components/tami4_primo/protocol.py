@@ -82,8 +82,10 @@ POLLED_CONFIG = tuple(
 FILTER_LIFETIME_DAYS = 180
 UV_LAMP_LIFETIME_DAYS = 360
 
-# Ranges of the app's "add drink" screen.
-DRINK_MIN_ML = 50
+# Ranges of the app's "add drink" screen, except the minimum amounts. Weighed on 2026-12-16: the
+# bar pours at least about 43 g of cold water and 62 g of hot water, also when asked for less.
+DRINK_MIN_ML = 60
+COLD_DRINK_MIN_ML = 40
 DRINK_MAX_ML = 1000
 DRINK_MIN_CELSIUS = 3
 DRINK_MAX_CELSIUS = 99
@@ -125,8 +127,8 @@ def machine_time_config(hour: int, minute: int) -> int:
 
 
 def mix_payload(quantity_ml: int, temperature_celsius: int) -> bytes:
-    if not DRINK_MIN_ML <= quantity_ml <= DRINK_MAX_ML:
-        raise ValueError(f"quantity {quantity_ml} ml is outside {DRINK_MIN_ML}-{DRINK_MAX_ML}")
+    if not COLD_DRINK_MIN_ML <= quantity_ml <= DRINK_MAX_ML:
+        raise ValueError(f"quantity {quantity_ml} ml is outside {COLD_DRINK_MIN_ML}-{DRINK_MAX_ML}")
     if not DRINK_MIN_CELSIUS <= temperature_celsius <= DRINK_MAX_CELSIUS:
         raise ValueError(
             f"temperature {temperature_celsius} °C is outside "
@@ -222,10 +224,13 @@ class DrinkPreset:
     cup_size: ConfigId
     # None: the cold water temperature at the time of the drink.
     temperature: ConfigId | None
+    min_ml: int
 
 
-COLD_DRINK = DrinkPreset("cold", ConfigId.COLD_CUP_SIZE, None)
-LUKEWARM_DRINK = DrinkPreset("lukewarm", ConfigId.MIX_CUP_SIZE, ConfigId.MIX_TARGET_TEMPERATURE)
+COLD_DRINK = DrinkPreset("cold", ConfigId.COLD_CUP_SIZE, None, COLD_DRINK_MIN_ML)
+LUKEWARM_DRINK = DrinkPreset(
+    "lukewarm", ConfigId.MIX_CUP_SIZE, ConfigId.MIX_TARGET_TEMPERATURE, DRINK_MIN_ML
+)
 
 
 async def read_preset_drink(
@@ -234,10 +239,10 @@ async def read_preset_drink(
     """Return the quantity and temperature of a preset drink. Missing values come from the bar."""
     if quantity_ml is None:
         quantity_ml = await read_config(client, preset.cup_size)
-        if not DRINK_MIN_ML <= quantity_ml <= DRINK_MAX_ML:
+        if not preset.min_ml <= quantity_ml <= DRINK_MAX_ML:
             raise ValueError(
                 f"The {preset.name} cup size is {quantity_ml} mL. "
-                f"Give an amount of {DRINK_MIN_ML}-{DRINK_MAX_ML} mL"
+                f"Give an amount of {preset.min_ml}-{DRINK_MAX_ML} mL"
             )
     if preset.temperature is None:
         temperature_celsius = max(cold_celsius, DRINK_MIN_CELSIUS)

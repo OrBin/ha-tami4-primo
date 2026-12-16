@@ -45,14 +45,17 @@ PREPARE_DRINK_SCHEMA = vol.Schema(
     }
 )
 
-PRESET_DRINK_SCHEMA = vol.Schema(
-    {
-        vol.Required(ATTR_DEVICE_ID): cv.string,
-        vol.Optional(ATTR_AMOUNT): vol.All(
-            vol.Coerce(int), vol.Range(min=protocol.DRINK_MIN_ML, max=protocol.DRINK_MAX_ML)
-        ),
-    }
-)
+
+def _preset_drink_schema(preset: protocol.DrinkPreset) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(ATTR_DEVICE_ID): cv.string,
+            vol.Optional(ATTR_AMOUNT): vol.All(
+                vol.Coerce(int), vol.Range(min=preset.min_ml, max=protocol.DRINK_MAX_ML)
+            ),
+        }
+    )
+
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -74,9 +77,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             PRESET_SERVICES[call.service], call.data.get(ATTR_AMOUNT)
         )
 
-    for service in PRESET_SERVICES:
+    for service, preset in PRESET_SERVICES.items():
         hass.services.async_register(
-            DOMAIN, service, async_prepare_preset_drink, schema=PRESET_DRINK_SCHEMA
+            DOMAIN, service, async_prepare_preset_drink, schema=_preset_drink_schema(preset)
         )
     return True
 

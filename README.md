@@ -39,7 +39,7 @@ The integration sets the bar clock (hour and minute) when it starts and then onc
 
 ## Actions
 
-`tami4_primo.prepare_drink` prepares a drink with an amount (50-1000 mL) and a temperature
+`tami4_primo.prepare_drink` prepares a drink with an amount (60-1000 mL) and a temperature
 (3-99 °C). The bar pours a drink only when its hot water is above 85 °C, so the action boils
 the water first when needed. A drink at most 5 °C warmer than the cold water does not boil (see
 below). When the drink is ready, the bar beeps twice and its mix button flashes for 30 seconds.
@@ -67,9 +67,11 @@ water was below 85 °C.
 `tami4_primo.prepare_cold_drink` prepares a drink at the cold water temperature. The integration
 reads that temperature when it sends the drink, so the drink never boils the water.
 `tami4_primo.prepare_lukewarm_drink` prepares a drink at the "Lukewarm water set temperature"
-setting, and boils the water first when needed. Both actions take an optional amount (50-1000 mL).
-If you leave it out, the action uses the cup size setting for that water type. If that cup size is
-0 or below 50 mL, the action fails and asks for an amount.
+setting, and boils the water first when needed. Both actions take an optional amount: 40-1000 mL for cold
+water, 60-1000 mL for lukewarm water. If you leave it out, the action uses the cup size setting for
+that water type. If that cup size is below the minimum, the action fails and asks for an amount.
+The bar does not pour less than about 40 mL of cold water or 60 mL of hot water, also when asked
+for less (see [docs/PROTOCOL.md](docs/PROTOCOL.md#amounts)).
 
 ## Safety
 

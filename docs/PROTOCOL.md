@@ -38,13 +38,34 @@ All UUIDs are `f142XXXX-cc9c-9cac-e040-f27d574111bb`.
 | 0008 | read, write | Boil ("extra hot"). Write `01` to start. Reads `01` while boiling |
 | 0009 | read | Mix status: 0 none, 1 in progress, 2 ready, 3 error. The app reads it every second during a drink |
 | 000a | read | Error bitset, 4 bytes, little-endian (not confirmed, see [Byte order](#byte-order)). Lowest set bit n (from 0) = `ER<n+1>` |
-| 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C. The mix button pours it only when the hot water is above 85 °C, except a drink at the cold water temperature (see below) |
+| 000b | write | Mix drink: quantity in mL int16 LE, then temperature in °C int16 LE. App range 50-1000 mL, 3-99 °C. The bar accepts less, but pours a minimum amount (see [Amounts](#amounts)). The mix button pours it only when the hot water is above 85 °C, except a drink at the cold water temperature (see below) |
 
 ### Temperatures
 
 The app names byte 0 "hot" and byte 1 "cold". The bar does the opposite: byte 0 is cold and
 byte 1 is hot. A boil test on 2026-11-30 showed byte 1 rising from 56 to 99 °C while byte 0
 stayed at 10 °C.
+
+### Amounts
+
+The bar pours a minimum amount, also when a drink asks for less. On 2026-12-16 we weighed each
+pour on a kitchen scale (checked with coins). Each row is one pour:
+
+| Asked (mL) | Hot water, 99 °C (g) | Cold water, 13 °C (g) |
+|---|---|---|
+| 10 | about 70 | 44 |
+| 20 | about 62 | |
+| 30 | 62 | 44 |
+| 40 | | 43 |
+| 50 | 63 | 43 |
+| 60 | 78 | 53 |
+| 80 | 90 | |
+| 100 | 114 | 88 |
+
+The minimum is about 62 g of hot water and about 43 g of cold water. Above it, hot drinks
+came out 10-18 g more than asked, and cold drinks 7-12 g less. We did not weigh mixed drinks
+or amounts above 100 mL. The integration accepts 40 mL and more for cold drinks, and 60 mL and
+more for other drinks.
 
 ### Drinks need hot water
 

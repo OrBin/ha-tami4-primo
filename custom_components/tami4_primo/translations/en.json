@@ -146,7 +146,7 @@
         },
         "amount": {
           "name": "Amount",
-          "description": "Amount of water, 50 to 1000 mL."
+          "description": "Amount of water, 60 to 1000 mL."
         },
         "temperature": {
           "name": "Temperature",
@@ -164,7 +164,7 @@
         },
         "amount": {
           "name": "Amount",
-          "description": "Amount of water, 50 to 1000 mL. If you leave it out, the action uses the cold water cup size of the bar."
+          "description": "Amount of water, 40 to 1000 mL. If you leave it out, the action uses the cold water cup size of the bar."
         }
       }
     },
@@ -178,7 +178,7 @@
         },
         "amount": {
           "name": "Amount",
-          "description": "Amount of water, 50 to 1000 mL. If you leave it out, the action uses the lukewarm water cup size of the bar."
+          "description": "Amount of water, 60 to 1000 mL. If you leave it out, the action uses the lukewarm water cup size of the bar."
         }
       }
     }
