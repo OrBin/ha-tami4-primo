@@ -71,7 +71,7 @@ setting, and boils the water first when needed. Both actions take an optional am
 water, 60-1000 mL for lukewarm water. If you leave it out, the action uses the cup size setting for
 that water type. If that cup size is below the minimum, the action fails and asks for an amount.
 The bar does not pour less than about 40 mL of cold water or 60 mL of hot water, also when asked
-for less (see [docs/PROTOCOL.md](docs/PROTOCOL.md#amounts)).
+for less.
 
 ## Safety
 
