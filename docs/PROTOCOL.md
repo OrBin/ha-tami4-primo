@@ -48,24 +48,9 @@ stayed at 10 °C.
 
 ### Amounts
 
-The bar pours a minimum amount, also when a drink asks for less. On 2026-12-16 we weighed each
-pour on a kitchen scale (checked with coins). Each row is one pour:
-
-| Asked (mL) | Hot water, 99 °C (g) | Cold water, 13 °C (g) |
-|---|---|---|
-| 10 | about 70 | 44 |
-| 20 | about 62 | |
-| 30 | 62 | 44 |
-| 40 | | 43 |
-| 50 | 63 | 43 |
-| 60 | 78 | 53 |
-| 80 | 90 | |
-| 100 | 114 | 88 |
-
-The minimum is about 62 g of hot water and about 43 g of cold water. Above it, hot drinks
-came out 10-18 g more than asked, and cold drinks 7-12 g less. We did not weigh mixed drinks
-or amounts above 100 mL. The integration accepts 40 mL and more for cold drinks, and 60 mL and
-more for other drinks.
+The bar pours at least about 60 mL of hot water and about 40 mL of cold water, also when a drink
+asks for less. The integration accepts 40 mL and more for cold drinks, and 60 mL and more for
+other drinks.
 
 ### Drinks need hot water
 
